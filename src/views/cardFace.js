@@ -1,5 +1,5 @@
 // Cara de una carta: la imagen oficial si existe; si no, una ficha con la ilustración del Pokémon.
-import { imageUrl, typeColor } from '../lib/tcgdex.js';
+import { imageUrl, typeColor, altImageUrls } from '../lib/tcgdex.js';
 import { h } from '../ui.js';
 
 const ART = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork';
@@ -9,11 +9,30 @@ const ART = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/po
  * Las cartas sin foto en el catálogo (muchas japonesas, chinas y promos) se dibujan con el color de su tipo,
  * la ilustración oficial del Pokémon y sus datos, para que se reconozcan de un vistazo.
  */
+// Recuerda qué imagen funcionó (o que ninguna) para no repetir peticiones al volver a pintar
+const resolved = new Map();
+
 export function cardFace(info, { quality = 'low', lazy = true } = {}) {
-  const src = imageUrl(info.image, quality);
-  if (!src) return fallback(info);
-  const img = h('img', { src, alt: info.name ?? '', loading: lazy ? 'lazy' : 'eager', class: 'card-img' });
-  img.addEventListener('error', () => img.replaceWith(fallback(info)), { once: true });
+  // Primero la imagen de TCGdex; si no hay o falla, las de respaldo; si tampoco, la ficha dibujada.
+  const own = imageUrl(info.image, quality);
+  const alts = altImageUrls(info.lang, info.id);
+  const key = `${info.lang}/${info.id}/${quality}`;
+  const known = info.id ? resolved.get(key) : undefined;
+  if (known === null) return fallback(info);
+  const queue = known ? [known] : [own, ...alts].filter(Boolean);
+  if (!queue.length) return fallback(info);
+  const jpPrint = info.lang !== 'ja';
+  const img = h('img', { alt: info.name ?? '', loading: lazy ? 'lazy' : 'eager', class: 'card-img' });
+  const next = () => {
+    const src = queue.shift();
+    if (!src) { if (info.id) resolved.set(key, null); img.replaceWith(fallback(info)); return; }
+    img.src = src;
+    img.dataset.source = src === own ? 'tcgdex' : 'limitless';
+    if (src !== own && jpPrint) img.title = 'Imagen de la impresión japonesa (misma ilustración)';
+  };
+  img.addEventListener('error', next);
+  img.addEventListener('load', () => { if (info.id) resolved.set(key, img.src); });
+  next();
   return img;
 }
 
@@ -35,6 +54,7 @@ export function fallback({ name, dexIds, types, setName, number, category }) {
 /** Atajo para una celda guardada en la base de datos. */
 export function slotFace(slot, opts) {
   return cardFace({
+    lang: slot.card_lang, id: slot.card_id,
     name: slot.card_name, image: slot.card_image, dexIds: slot.dex_ids, types: slot.types,
     setName: slot.set_name, number: slot.card_number, category: slot.category,
   }, opts);

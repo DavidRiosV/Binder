@@ -271,7 +271,7 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
     }, single ? '+ Añadir' : isSel ? '✓ Seleccionada' : '+ Añadir');
     const el = h('article', { class: `tile${isSel ? ' is-selected' : ''}`, dataset: { key } },
       h('div', { class: 'tile-img' },
-        cardFace({ name: c.name, image: c.image, dexIds: d?.dexIds, types: d?.types, setName: d?.setName, number: c.localId, category: d?.category }),
+        cardFace({ lang: c.lang, id: c.id, name: c.name, image: c.image, dexIds: d?.dexIds, types: d?.types, setName: d?.setName, number: c.localId, category: d?.category }),
         owned.cards.has(key) ? h('span', { class: 'have-tag' }, 'La tienes') : null),
       h('div', { class: 'tile-row' }, h('strong', { class: 'tile-name', title: c.name }, c.name), price),
       meta, btn);

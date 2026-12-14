@@ -228,3 +228,21 @@ export function typeIndex(name) {
 export function typeFilterValue(i, langTypes = []) {
   return langTypes.find((t) => typeIndex(t) === i) ?? TYPE_EN[i];
 }
+
+const LIMITLESS = 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc';
+
+/**
+ * Imágenes de respaldo (Limitless TCG) cuando TCGdex no tiene foto.
+ * Japonés: la carta misma. Chino tradicional y coreano: sus sets copian los japoneses (mismo código y número),
+ * así que se usa la impresión japonesa, que tiene la misma ilustración.
+ */
+export function altImageUrls(lang, cardId) {
+  if (!['ja', 'zh-tw', 'ko'].includes(lang)) return [];
+  const m = /^(.+)-(\d+)$/.exec(String(cardId ?? ''));
+  if (!m) return [];
+  const set = m[1].replace(/-/g, '');
+  const n = Number(m[2]);
+  const padded = String(n).padStart(3, '0');
+  const nums = [...new Set([padded, String(n)])];
+  return nums.map((x) => `${LIMITLESS}/${set}/${set}_${x}_R_JP_LG.png`);
+}

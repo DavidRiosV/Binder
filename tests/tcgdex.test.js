@@ -130,3 +130,22 @@ describe('lista de tipos', () => {
     expect(typeFilterValue(1, [])).toBe('Fire');
   });
 });
+
+import { altImageUrls } from '../src/lib/tcgdex.js';
+
+describe('altImageUrls (imágenes de respaldo para cartas asiáticas)', () => {
+  const base = 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc';
+  it('japonés: set sin guiones y número con y sin ceros', () => {
+    expect(altImageUrls('ja', 'SV2a-025')).toEqual([`${base}/SV2a/SV2a_025_R_JP_LG.png`, `${base}/SV2a/SV2a_25_R_JP_LG.png`]);
+    expect(altImageUrls('ja', 'SV-P-188')).toEqual([`${base}/SVP/SVP_188_R_JP_LG.png`]);
+  });
+  it('chino tradicional y coreano usan la impresión japonesa del mismo set', () => {
+    expect(altImageUrls('zh-tw', 'SV10-001')[0]).toBe(`${base}/SV10/SV10_001_R_JP_LG.png`);
+    expect(altImageUrls('ko', 'SV6-010')[0]).toBe(`${base}/SV6/SV6_010_R_JP_LG.png`);
+  });
+  it('nada para otros idiomas o ids raros', () => {
+    expect(altImageUrls('zh-cn', 'CSV9C-001')).toEqual([]);
+    expect(altImageUrls('es', 'sv01-001')).toEqual([]);
+    expect(altImageUrls('ja', 'raro')).toEqual([]);
+  });
+});
