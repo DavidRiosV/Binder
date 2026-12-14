@@ -40,6 +40,11 @@ create table if not exists public.slots (
 create index if not exists slots_binder_idx on public.slots (binder_id);
 create index if not exists binders_owner_idx on public.binders (owner);
 
+-- Los proyectos nuevos de Supabase no dan permisos por defecto: solo usuarios con sesión.
+grant select, insert, update, delete on public.binders to authenticated;
+grant select, insert, update, delete on public.slots   to authenticated;
+revoke all on public.binders, public.slots from anon;
+
 alter table public.binders enable row level security;
 alter table public.slots   enable row level security;
 
@@ -65,6 +70,9 @@ begin
      where id = (c->>'id')::uuid and owner = auth.uid();
   end loop;
 end $$;
+
+revoke execute on function public.move_slots(jsonb) from public, anon;
+grant execute on function public.move_slots(jsonb) to authenticated;
 
 -- Fotos: bucket privado, cada usuario solo en su carpeta {uid}/...
 insert into storage.buckets (id, name, public)
