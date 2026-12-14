@@ -42,3 +42,25 @@ describe('grid', () => {
     expect(moveSlot(slots, 0, 0)).toEqual([]);
   });
 });
+
+import { spreads, spreadOfPage } from '../src/lib/grid.js';
+
+describe('álbum a doble página', () => {
+  it('la primera doble página es la portada más la página 1', () => {
+    expect(spreads(5, true)).toEqual([['cover', 0], [1, 2], [3, 4]]);
+  });
+  it('si sobra una página, la de la derecha queda vacía', () => {
+    expect(spreads(4, true)).toEqual([['cover', 0], [1, 2], [3, null]]);
+  });
+  it('en móvil se ve una página cada vez, empezando por la portada', () => {
+    expect(spreads(3, false)).toEqual([['cover'], [0], [1], [2]]);
+  });
+  it('spreadOfPage encuentra en qué vista está una página', () => {
+    expect(spreadOfPage(0, true)).toBe(0);
+    expect(spreadOfPage(1, true)).toBe(1);
+    expect(spreadOfPage(2, true)).toBe(1);
+    expect(spreadOfPage(3, true)).toBe(2);
+    expect(spreadOfPage(0, false)).toBe(1);
+    expect(spreadOfPage(4, false)).toBe(5);
+  });
+});

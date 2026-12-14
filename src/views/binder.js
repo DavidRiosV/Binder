@@ -1,7 +1,7 @@
 import * as store from '../lib/store.js';
 import * as photos from '../lib/photos.js';
 import { imageUrl, langLabel } from '../lib/tcgdex.js';
-import { pageSize, slotsOnPage, moveSlot } from '../lib/grid.js';
+import { pageSize, slotsOnPage, moveSlot, spreads, spreadOfPage } from '../lib/grid.js';
 import { h, modal, toast, confirmDialog, errorMessage } from '../ui.js';
 import { go } from '../router.js';
 import { openSearch } from './search.js';
@@ -18,66 +18,129 @@ export async function binderView(root, id) {
   }
 
   const size = pageSize(binder);
-  let page = 0;
+  const wide = window.matchMedia('(min-width: 900px)');
+  let view = 0; // índice de la vista (doble página en pantallas anchas, una página en móvil)
   let moving = null; // posición de la celda que se está moviendo
 
-  const title = h('h1', {}, binder.name);
-  const progress = h('div', { class: 'progress' });
   const pageLabel = h('span', { class: 'page-label' });
   const prev = h('button', { class: 'icon-btn', 'aria-label': 'Página anterior', onclick: () => turn(-1) }, '‹');
   const next = h('button', { class: 'icon-btn', 'aria-label': 'Página siguiente', onclick: () => turn(1) }, '›');
   const banner = h('div', { class: 'move-banner', hidden: true },
     h('span', {}, 'Toca el hueco o la carta de destino.'),
     h('button', { class: 'btn btn-ghost', onclick: () => { moving = null; paint(); } }, 'Cancelar'));
-  const sheet = h('div', { class: 'sheet', style: { '--cols': binder.cols, '--rows': binder.rows, '--cover': binder.cover_color } });
+  const album = h('div', { class: 'album', style: { '--cols': binder.cols, '--rows': binder.rows, '--cover': binder.cover_color } });
 
   root.replaceChildren(
-    h('div', { class: 'page-head binder-head' },
-      h('div', {},
-        h('a', { class: 'back', href: '#/' }, '‹ Mis binders'),
-        title,
-        binder.kind === 'set' ? h('p', { class: 'muted' }, `${binder.set_name} · ${langLabel(binder.lang)}`) : null),
-      h('div', { class: 'head-actions' },
-        h('button', { class: 'btn btn-primary', onclick: addCards }, 'Añadir cartas'),
-        h('button', { class: 'btn', onclick: settings }, 'Ajustes'))),
-    progress,
+    h('a', { class: 'back', href: '#/' }, '‹ Mis binders'),
     banner,
-    h('div', { class: 'binder-stage' }, sheet),
-    h('div', { class: 'pager' }, prev, pageLabel, next,
-      h('button', { class: 'btn btn-ghost', onclick: addPage }, 'Añadir página')));
+    h('div', { class: 'album-stage' },
+      h('button', { class: 'turn-zone turn-prev', 'aria-hidden': 'true', tabIndex: -1, onclick: () => turn(-1) }),
+      album,
+      h('button', { class: 'turn-zone turn-next', 'aria-hidden': 'true', tabIndex: -1, onclick: () => turn(1) })),
+    h('div', { class: 'pager' }, prev, pageLabel, next));
 
   const onKey = (e) => {
-    if (!document.body.contains(sheet)) { document.removeEventListener('keydown', onKey); return; }
+    if (!document.body.contains(album)) { document.removeEventListener('keydown', onKey); return; }
     if (document.querySelector('dialog[open]') || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (e.key === 'ArrowLeft') turn(-1);
     if (e.key === 'ArrowRight') turn(1);
   };
   document.addEventListener('keydown', onKey);
+  const onResize = () => {
+    if (!document.body.contains(album)) { wide.removeEventListener('change', onResize); return; }
+    view = 0;
+    paint();
+  };
+  wide.addEventListener('change', onResize);
+
+  // Deslizar con el dedo para pasar página en el móvil
+  let touchX = null;
+  album.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+  album.addEventListener('touchend', (e) => {
+    if (touchX == null || moving != null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    touchX = null;
+    if (Math.abs(dx) > 60) turn(dx < 0 ? 1 : -1);
+  });
+
+  const views = () => spreads(binder.pages, wide.matches);
 
   function turn(d) {
-    const np = Math.min(binder.pages - 1, Math.max(0, page + d));
-    if (np !== page) { page = np; paint(); }
+    const nv = Math.min(views().length - 1, Math.max(0, view + d));
+    if (nv === view) return;
+    const leaves = [...album.children].filter((c) => c.classList.contains('leaf'));
+    const turning = d > 0 ? leaves[leaves.length - 1] : leaves[0];
+    view = nv;
+    const ghost = turning?.cloneNode(true);
+    const geo = turning && { left: `${turning.offsetLeft}px`, top: `${turning.offsetTop}px`, width: `${turning.offsetWidth}px`, height: `${turning.offsetHeight}px` };
+    paint();
+    flip(ghost, geo, d);
   }
 
-  function paintProgress() {
+  // La hoja que se pasa: una copia de la página antigua que gira sobre el lomo.
+  function flip(ghost, geo, d) {
+    if (!ghost || !ghost.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    ghost.classList.add('flipping');
+    Object.assign(ghost.style, geo);
+    const single = !wide.matches;
+    ghost.style.transformOrigin = d > 0 || single ? 'left center' : 'right center';
+    const end = single && d < 0 ? 'rotateY(90deg)' : `rotateY(${d > 0 ? -180 : 180}deg)`;
+    const shade = h('div', { class: 'flip-shade' });
+    ghost.append(shade);
+    album.append(ghost);
+    const opts = { duration: 600, easing: 'cubic-bezier(.45,.05,.55,.95)', fill: 'forwards' };
+    ghost.animate([{ transform: 'rotateY(0deg)' }, { transform: end }], opts);
+    shade.animate([{ opacity: 0 }, { opacity: 0.4 }], opts);
+    setTimeout(() => ghost.remove(), 650);
+  }
+
+  function stats() {
     const cards = slots.filter((s) => s.kind === 'card');
     const owned = cards.filter((s) => s.owned).length;
-    const pct = cards.length ? Math.round((owned / cards.length) * 100) : 0;
-    progress.replaceChildren(
-      h('span', {}, `${owned} de ${cards.length} cartas`),
-      h('div', { class: 'bar' }, h('span', { style: { width: `${pct}%` } })),
-      h('span', { class: 'muted' }, `${pct}%`));
+    return { total: cards.length, owned, photos: slots.length - cards.length, pct: cards.length ? Math.round((owned / cards.length) * 100) : 0 };
+  }
+
+  function coverLeaf() {
+    const st = stats();
+    return h('section', { class: 'leaf cover-leaf', 'aria-label': 'Portada' },
+      h('div', { class: 'cover-main' },
+        h('h1', {}, binder.name),
+        binder.kind === 'set' ? h('p', { class: 'cover-set' }, `${binder.set_name} · ${langLabel(binder.lang)}`) : null,
+        h('dl', { class: 'cover-stats' },
+          h('div', {}, h('dt', {}, 'cartas'), h('dd', {}, String(st.total))),
+          h('div', {}, h('dt', {}, 'tengo'), h('dd', {}, String(st.owned))),
+          h('div', {}, h('dt', {}, 'páginas'), h('dd', {}, String(binder.pages)))),
+        h('div', { class: 'cover-progress' },
+          h('div', { class: 'bar', 'aria-label': `${st.pct}% completado` }, h('span', { style: { width: `${st.pct}%` } })),
+          h('span', {}, `${st.pct}% completado`))),
+      h('div', { class: 'cover-actions' },
+        h('button', { class: 'btn btn-primary', onclick: addCards }, 'Añadir cartas'),
+        h('button', { class: 'btn', onclick: addPage }, 'Añadir página'),
+        h('button', { class: 'btn btn-ghost', onclick: settings }, 'Ajustes')));
+  }
+
+  function pageLeaf(p) {
+    if (p == null) return h('section', { class: 'leaf blank-leaf', 'aria-hidden': 'true' });
+    const cells = slotsOnPage(slots, p, size);
+    return h('section', { class: `leaf sheet${moving != null ? ' is-moving' : ''}`, 'aria-label': `Página ${p + 1}` },
+      h('div', { class: 'pockets' }, cells.map((slot, i) => cell(slot, p * size + i))),
+      h('span', { class: 'folio' }, String(p + 1)));
   }
 
   function paint() {
-    pageLabel.textContent = `Página ${page + 1} de ${binder.pages}`;
-    prev.disabled = page === 0;
-    next.disabled = page >= binder.pages - 1;
+    const all = views();
+    view = Math.min(view, all.length - 1);
+    const current = all[view];
+    const numbers = current.filter((x) => typeof x === 'number');
+    pageLabel.textContent = numbers.length
+      ? `Página${numbers.length > 1 ? 's' : ''} ${numbers.map((n) => n + 1).join('–')} de ${binder.pages}`
+      : 'Portada';
+    prev.disabled = view === 0;
+    next.disabled = view >= all.length - 1;
     banner.hidden = moving == null;
-    sheet.classList.toggle('is-moving', moving != null);
-    const cells = slotsOnPage(slots, page, size);
-    sheet.replaceChildren(...cells.map((slot, i) => cell(slot, page * size + i)));
-    paintProgress();
+    album.classList.toggle('two-up', wide.matches);
+    const ghosts = [...album.querySelectorAll('.flipping')];
+    album.replaceChildren(...current.map((x) => (x === 'cover' ? coverLeaf() : pageLeaf(x))), ...ghosts);
   }
 
   function cell(slot, position) {
@@ -176,9 +239,10 @@ export async function binderView(root, id) {
         try {
           if (position >= binder.pages * size) binder = await store.updateBinder(binder.id, { pages: binder.pages + 1 });
           slots.push(await store.insertSlot(cardRow(card, position)));
-          page = Math.floor(position / size);
+          const p = Math.floor(position / size);
+          view = spreadOfPage(p, wide.matches);
           paint();
-          toast(`${card.name} añadida en la página ${page + 1}.`);
+          toast(`${card.name} añadida en la página ${p + 1}.`);
         } catch (err) { toast(errorMessage(err), 'error'); }
         return false;
       },
@@ -265,7 +329,7 @@ export async function binderView(root, id) {
   async function addPage() {
     try {
       binder = await store.updateBinder(binder.id, { pages: binder.pages + 1 });
-      page = binder.pages - 1;
+      view = spreadOfPage(binder.pages - 1, wide.matches);
       paint();
     } catch (err) { toast(errorMessage(err), 'error'); }
   }
@@ -279,7 +343,7 @@ export async function binderView(root, id) {
           e.preventDefault();
           try {
             binder = await store.updateBinder(binder.id, { name: name.value.trim() });
-            title.textContent = binder.name;
+            paint();
             close();
           } catch (err) { toast(errorMessage(err), 'error'); }
         },

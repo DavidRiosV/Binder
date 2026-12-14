@@ -125,26 +125,69 @@ legend { font-weight: 700; font-size: 0.9rem; margin-bottom: 0.35rem; }
 .binder-meta { display: grid; gap: 0.35rem; font-size: 0.9rem; color: var(--muted); }
 .bar { height: 6px; background: var(--leather-3); border-radius: 99px; overflow: hidden; }
 .bar span { display: block; height: 100%; background: var(--marigold); border-radius: 99px; }
-.empty { grid-column: 1 / -1; padding: 3rem 1rem; text-align: center; display: grid; gap: 0.25rem; justify-items: center; }
-.empty p { margin: 0 0 0.5rem; }
+.shelf-empty { grid-column: 1 / -1; padding: 3rem 1rem; text-align: center; display: grid; gap: 0.25rem; justify-items: center; }
+.shelf-empty p { margin: 0 0 0.5rem; }
 
-/* El binder abierto */
-.progress { display: grid; grid-template-columns: auto 1fr auto; gap: 0.8rem; align-items: center; margin-bottom: 1rem; max-width: 640px; }
-.binder-stage { display: grid; justify-items: center; }
-.sheet {
-  --gap: clamp(6px, 1.2vw, 12px);
-  position: relative;
-  width: min(100%, calc((min(78vh, 900px) - 2 * var(--gap)) * 63 / 88 * var(--cols) / var(--rows) + 3rem));
-  display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: var(--gap);
-  padding: var(--gap) var(--gap) var(--gap) calc(var(--gap) + 1.8rem);
-  background: var(--page); border-radius: 4px 12px 12px 4px;
-  box-shadow: 0 0 0 6px var(--cover), 0 24px 48px -16px rgba(0,0,0,.7);
+/* El binder abierto: un álbum con dos hojas y anillas en el lomo */
+.album-stage { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+.turn-zone {
+  align-self: stretch; border: 0; background: none; cursor: pointer; border-radius: var(--radius-m);
+  color: var(--muted); font-size: 2rem;
 }
-/* agujeros de las anillas */
-.sheet::before {
-  content: ''; position: absolute; left: 0.55rem; top: 12%; bottom: 12%; width: 0.8rem;
-  background: radial-gradient(circle at 50% 50%, var(--leather) 0 0.32rem, transparent 0.36rem) 0 0 / 100% 33.33% repeat-y;
+.turn-zone:hover { background: rgba(255,255,255,.04); }
+.turn-prev::before { content: '‹'; }
+.turn-next::before { content: '›'; }
+.album {
+  --gap: clamp(5px, 0.9vw, 10px);
+  --pocket-h: calc((min(74vh, 820px) - 3rem) / var(--rows));
+  --leaf-w: calc(var(--pocket-h) * 63 / 88 * var(--cols) + (var(--cols) + 1) * var(--gap) + 1.5rem);
+  position: relative; justify-self: center;
+  display: grid; grid-template-columns: minmax(0, 1fr);
+  width: min(100%, var(--leaf-w));
+  padding: 10px; border-radius: 16px;
+  background: linear-gradient(160deg, rgba(255,255,255,.12), transparent 40%), var(--cover);
+  box-shadow: 0 1px 0 rgba(255,255,255,.2) inset, 0 30px 60px -20px rgba(0,0,0,.75);
+  perspective: 2400px;
 }
+.album.two-up { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, calc(var(--leaf-w) * 2 + 20px)); }
+/* anillas en el lomo */
+.album.two-up::before {
+  content: ''; position: absolute; z-index: 3; left: 50%; top: 14%; bottom: 14%; width: 26px; transform: translateX(-50%);
+  background: radial-gradient(ellipse 13px 6px at 50% 50%, #c9ced8 0 70%, #8b93a3 72% 85%, transparent 88%) 0 0 / 100% 33.33% repeat-y;
+  filter: drop-shadow(0 2px 2px rgba(0,0,0,.5));
+}
+.leaf { position: relative; background: var(--page); min-height: 100%; }
+.album:not(.two-up) .leaf { border-radius: 8px; }
+.album.two-up .leaf:first-child { border-radius: 8px 2px 2px 8px; box-shadow: inset -18px 0 22px -18px rgba(0,0,0,.45); }
+.album.two-up .leaf:nth-child(2) { border-radius: 2px 8px 8px 2px; box-shadow: inset 18px 0 22px -18px rgba(0,0,0,.45); }
+.sheet { padding: var(--gap) var(--gap) 1.6rem; }
+.pockets { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: var(--gap); }
+.folio { position: absolute; bottom: 0.3rem; font-size: 0.75rem; color: #6b778c; }
+.album.two-up .leaf:first-child .folio { left: 0.8rem; }
+.leaf .folio, .album.two-up .leaf:nth-child(2) .folio { right: 0.8rem; }
+
+.cover-leaf {
+  display: flex; flex-direction: column; justify-content: center; gap: 2rem; padding: 2rem clamp(1rem, 4vw, 3rem);
+  color: #fff; text-align: center;
+  background: linear-gradient(rgba(10,15,28,.55), rgba(10,15,28,.7)), var(--cover);
+}
+.album:not(.two-up) .cover-leaf { aspect-ratio: 3 / 4; }
+.cover-main { display: grid; gap: 0.9rem; justify-items: center; }
+.cover-leaf h1 { font-size: clamp(2rem, 5vw, 3.4rem); overflow-wrap: anywhere; }
+.cover-set { margin: 0; color: rgba(255,255,255,.8); }
+.cover-stats { display: flex; gap: 2rem; margin: 0; }
+.cover-stats div { display: grid; }
+.cover-stats dd { order: -1; margin: 0; font: 800 1.8rem var(--font-display); }
+.cover-stats dt { color: rgba(255,255,255,.75); font-size: 0.9rem; }
+.cover-progress { display: grid; gap: 0.4rem; width: min(260px, 100%); font-size: 0.9rem; color: rgba(255,255,255,.8); }
+.cover-progress .bar { background: rgba(255,255,255,.2); }
+.cover-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; }
+.cover-actions .btn:not(.btn-primary) { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.25); }
+
+/* Pasar página */
+.flipping { position: absolute; z-index: 4; margin: 0; pointer-events: none; backface-visibility: hidden; }
+.flip-shade { position: absolute; inset: 0; border-radius: inherit; background: #000; opacity: 0; pointer-events: none; }
+
 .pocket {
   position: relative; aspect-ratio: 63 / 88; border-radius: 5px; cursor: pointer; overflow: hidden;
   background: #d5dbe4; box-shadow: inset 0 0 0 1px rgba(24,32,46,.12);
@@ -251,9 +294,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 640px) {
   .user-email { display: none; }
   .topbar { gap: 0.75rem; }
-  .sheet { padding-left: calc(var(--gap) + 1.2rem); }
-  .sheet::before { left: 0.3rem; width: 0.6rem; }
-  .head-actions { width: 100%; }
-  .head-actions .btn-primary { flex: 1; }
+  .album-stage { grid-template-columns: minmax(0, 1fr); }
+  .turn-zone { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

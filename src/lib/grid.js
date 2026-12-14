@@ -36,3 +36,18 @@ export function moveSlot(slots, fromPos, toPos) {
   if (to) changes.push({ id: to.id, position: fromPos });
   return changes;
 }
+
+/**
+ * Vistas del álbum. A doble página: [portada, 0], [1, 2], [3, 4]…; en móvil: [portada], [0], [1]…
+ * Los números son páginas de datos (desde 0); null es una página en blanco al final.
+ */
+export function spreads(pages, twoUp) {
+  if (!twoUp) return [['cover'], ...Array.from({ length: pages }, (_, i) => [i])];
+  const out = [['cover', 0]];
+  for (let p = 1; p < pages; p += 2) out.push([p, p + 1 < pages ? p + 1 : null]);
+  return out;
+}
+
+export function spreadOfPage(page, twoUp) {
+  return twoUp ? Math.floor((page + 1) / 2) : page + 1;
+}

@@ -23,7 +23,7 @@ export async function bindersView(root) {
   }
 
   if (!binders.length) {
-    grid.replaceChildren(h('div', { class: 'empty' },
+    grid.replaceChildren(h('div', { class: 'shelf-empty' },
       h('p', {}, 'Todavía no tienes binders.'),
       h('p', { class: 'muted' }, 'Crea uno libre para colocar lo que quieras, o un master set para completar una expansión.'),
       h('button', { class: 'btn btn-primary', onclick: () => newBinder() }, 'Crear mi primer binder')));
