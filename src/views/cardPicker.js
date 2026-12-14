@@ -1,8 +1,9 @@
 // Ventana grande para añadir cartas: filtros a la izquierda, idioma y buscador arriba,
 // cuadrícula de cartas con precio y una bandeja con las seleccionadas.
 import {
-  LANGS, searchCards, imageUrl, filterOptions, listSetsNewest, cardCached, cardPrice, typeColor, rarityLabel,
+  LANGS, searchCards, imageUrl, filterOptions, listSetsNewest, cardCached, cardPrice, typeColor, rarityLabel, TYPE_LIST, typeFilterValue,
 } from '../lib/tcgdex.js';
+import { typeIcon } from './typeIcons.js';
 import { cardFace } from './cardFace.js';
 import { loadSpecies, findPokemon, displayName } from '../lib/pokedex.js';
 import { ownedIndex } from '../lib/store.js';
@@ -42,7 +43,9 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
   let sets = [];
   let defaultSetApplied = false;
   let autoSet = null; // expansión puesta por defecto (no elegida por ti)
-  let typeValue = '';
+  let typeIdx = -1; // tipo elegido (posición en TYPE_LIST)
+  let langTypes = [];
+  const typeValue = () => (typeIdx < 0 ? '' : typeFilterValue(typeIdx, langTypes));
   const selected = new Map(); // "lang/id" → carta
   const details = new Map(); // "lang/id" → { price, rarity }
   ownedIndex().then((o) => { owned = o; paintGrid(); }).catch(() => {});
@@ -63,6 +66,7 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
   const setSel = h('select', {}, h('option', { value: '' }, 'Todas las expansiones'));
   const artist = h('input', { type: 'search', placeholder: 'Todos los artistas' });
   const typeBox = h('div', { class: 'type-grid' });
+  const typeNow = h('span', { class: 'type-current' });
   const status = h('p', { class: 'muted picker-status' });
   const grid = h('div', { class: 'picker-grid' });
   const sentinel = h('div', { class: 'picker-sentinel' });
@@ -98,7 +102,7 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
     h('div', { class: 'picker-filters' },
       h('div', { class: 'picker-filters-head' }, h('h3', {}, 'Filtros'), h('button', { class: 'link-btn', type: 'button', onclick: reset }, 'Restablecer')),
       h('label', {}, 'Ordenar por', sortSel),
-      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Tipo'), typeBox),
+      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Tipo'), typeBox, typeNow),
       h('label', {}, 'Categoría', catSel),
       h('label', {}, 'Rareza', rarSel),
       h('label', {}, 'Artista', artist),
@@ -137,17 +141,23 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
     fill(catSel, opts.categories ?? [], 'Todas las categorías');
     setSel.replaceChildren(h('option', { value: '' }, 'Todas las expansiones'),
       ...sets.map((s) => h('option', { value: s.id }, `${s.name} (${s.id})`)));
-    if (!typeValue || !(opts.types ?? []).includes(typeValue)) typeValue = '';
-    typeBox.replaceChildren(...(opts.types ?? []).map((t) => h('button', {
-      type: 'button', class: 'type-btn', title: t, 'aria-label': t, 'aria-pressed': String(t === typeValue),
-      style: { '--type': typeColor(t) },
-      onclick: () => { typeValue = typeValue === t ? '' : t; for (const b of typeBox.children) b.setAttribute('aria-pressed', String(b.title === typeValue)); run(1); },
-    }, h('span', {}, [...t][0]))));
+    langTypes = opts.types ?? [];
+    paintTypes();
+  }
+
+  function paintTypes() {
+    typeBox.dataset.active = String(typeIdx >= 0);
+    typeNow.textContent = typeIdx >= 0 ? TYPE_LIST[typeIdx].label : 'Todos los tipos';
+    typeBox.replaceChildren(...TYPE_LIST.map((t, i) => h('button', {
+      type: 'button', class: 'type-btn', title: t.label, 'aria-label': t.label, 'aria-pressed': String(i === typeIdx),
+      dataset: { key: t.key }, style: { '--type': t.color },
+      onclick: () => { typeIdx = typeIdx === i ? -1 : i; paintTypes(); run(1); },
+    }, typeIcon(t.key))));
   }
 
   function reset() {
-    input.value = ''; sortSel.value = ''; rarSel.value = ''; catSel.value = ''; artist.value = ''; typeValue = '';
-    for (const b of typeBox.children) b.setAttribute('aria-pressed', 'false');
+    input.value = ''; sortSel.value = ''; rarSel.value = ''; catSel.value = ''; artist.value = ''; typeIdx = -1;
+    paintTypes();
     setSel.value = sets[0]?.id ?? '';
     autoSet = setSel.value || null;
     run(1);
@@ -193,7 +203,7 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
       const apiSort = field && field !== 'price' ? { field, order } : undefined;
       const filters = {
         dexId: mon?.id, setId: setSel.value || undefined, rarity: rarSel.value || undefined,
-        category: catSel.value || undefined, type: typeValue || undefined, illustrator: artist.value.trim() || undefined,
+        category: catSel.value || undefined, type: typeValue() || undefined, illustrator: artist.value.trim() || undefined,
       };
       // Si no es un Pokémon, se busca por nombre de carta; si así no sale nada, por artista.
       let found = await searchCards({ langs: [lang], name: mon ? undefined : q || undefined, page, perPage: PER_PAGE, filters, sort: apiSort });

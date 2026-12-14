@@ -117,3 +117,16 @@ describe('typeLabel y rarityLabel', () => {
     expect(rarityLabel('Común')).toBe('Común');
   });
 });
+
+import { TYPE_LIST, typeIndex, typeFilterValue } from '../src/lib/tcgdex.js';
+
+describe('lista de tipos', () => {
+  it('tiene los 11 tipos en orden', () => {
+    expect(TYPE_LIST.map((t) => t.key)).toEqual(['grass', 'fire', 'water', 'lightning', 'psychic', 'fighting', 'darkness', 'metal', 'colorless', 'dragon', 'fairy']);
+    expect(typeIndex('Fuego')).toBe(1);
+  });
+  it('elige el nombre del tipo que usa el idioma, o el inglés si no aparece', () => {
+    expect(typeFilterValue(1, ['Agua', 'Fuego'])).toBe('Fuego');
+    expect(typeFilterValue(1, [])).toBe('Fire');
+  });
+});

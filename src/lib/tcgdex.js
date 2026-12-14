@@ -211,3 +211,20 @@ export function typeColor(name) {
   const n = String(name ?? '').toLowerCase();
   return TYPE_COLORS.find(([, names]) => names.includes(n))?.[0] ?? '#7f8aa3';
 }
+
+const TYPE_KEYS = ['grass', 'fire', 'water', 'lightning', 'psychic', 'fighting', 'darkness', 'metal', 'colorless', 'dragon', 'fairy'];
+const TYPE_EN = ['Grass', 'Fire', 'Water', 'Lightning', 'Psychic', 'Fighting', 'Darkness', 'Metal', 'Colorless', 'Dragon', 'Fairy'];
+
+/** Los 11 tipos de energía, siempre en el mismo orden. */
+export const TYPE_LIST = TYPE_KEYS.map((key, i) => ({ key, label: TYPE_ES[i], en: TYPE_EN[i], color: TYPE_COLORS[i][0] }));
+
+/** Posición de un tipo (en cualquier idioma) en TYPE_LIST, o -1. */
+export function typeIndex(name) {
+  const n = String(name ?? '').toLowerCase();
+  return TYPE_COLORS.findIndex(([, names]) => names.includes(n));
+}
+
+/** Texto con el que filtrar un tipo en un idioma: el que usa ese idioma si existe, si no el inglés. */
+export function typeFilterValue(i, langTypes = []) {
+  return langTypes.find((t) => typeIndex(t) === i) ?? TYPE_EN[i];
+}
