@@ -49,7 +49,7 @@ async function boot() {
   const { data: { session } } = await supabase.auth.getSession();
   await render(session);
   supabase.auth.onAuthStateChange((_e, s) => {
-    if (!s) { current = undefined; go('/'); }
+    if (!s) go('/');
     render(s);
   });
 }
