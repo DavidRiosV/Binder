@@ -583,7 +583,19 @@ body { background: var(--leather); }
 .pocket { container-type: inline-size; }
 .pocket.is-active { overflow: visible; background: color-mix(in srgb, var(--leather) 92%, transparent); box-shadow: 0 0 0 2px var(--marigold), 0 10px 24px -10px rgba(0,0,0,.6); z-index: 2; cursor: default; }
 .pocket.is-active::after { display: none; }
-.slot-actions { display: grid; gap: 0.35rem; width: 100%; padding: 0.5rem; align-content: center; animation: pop .15s ease-out; }
+.slot-actions { display: none; gap: 0.35rem; width: 100%; padding: 0.5rem; align-content: center; position: absolute; inset: 0; z-index: 2; }
+.pocket.is-active .slot-actions { display: grid; animation: pop .15s ease-out; }
+.pocket.is-active > .plus, .pocket.is-active > .card-back { visibility: hidden; }
+@media (hover: hover) {
+  .sheet:not(.is-moving) .pocket.empty:hover, .sheet:not(.is-moving) .pocket.empty:focus-within {
+    overflow: visible; background: color-mix(in srgb, var(--leather) 92%, transparent);
+    box-shadow: 0 0 0 2px var(--marigold), 0 10px 24px -10px rgba(0,0,0,.6); z-index: 2; cursor: default;
+  }
+  .sheet:not(.is-moving) .pocket.empty:hover::after, .sheet:not(.is-moving) .pocket.empty:focus-within::after { display: none; }
+  .sheet:not(.is-moving) .pocket.empty:hover .slot-actions, .sheet:not(.is-moving) .pocket.empty:focus-within .slot-actions { display: grid; animation: pop .12s ease-out; }
+  .sheet:not(.is-moving) .pocket.empty:hover > .plus, .sheet:not(.is-moving) .pocket.empty:hover > .card-back,
+  .sheet:not(.is-moving) .pocket.empty:focus-within > .plus, .sheet:not(.is-moving) .pocket.empty:focus-within > .card-back { visibility: hidden; }
+}
 .slot-act {
   display: flex; align-items: center; justify-content: center; gap: 0.35rem; width: 100%;
   padding: 0.45rem 0.4rem; border-radius: var(--radius-s); cursor: pointer;

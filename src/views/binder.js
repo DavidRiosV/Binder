@@ -222,10 +222,12 @@ export async function binderView(root, id) {
       ondragleave: () => el.classList.remove('drop-target'),
       ondrop: (e) => { e.preventDefault(); el.classList.remove('drop-target'); doMove(Number(e.dataTransfer.getData('text/plain')), position); },
     });
-    if (!slot && activeEmpty === position && moving == null) {
-      el.classList.add('is-active');
-      el.append(slotActions(position));
-    } else if (!slot) el.append(look().emptyBacks ? cardBack() : h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'));
+    if (!slot) {
+      // Las opciones del hueco se ven al pasar el ratón (o al tocarlo en el móvil)
+      el.append(look().emptyBacks ? cardBack() : h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'));
+      if (moving == null) el.append(slotActions(position));
+      if (activeEmpty === position && moving == null) el.classList.add('is-active');
+    }
     else if (slot.kind === 'card' && !slot.owned && look().missingBacks) el.append(cardBack(slot.card_name));
     else if (slot.kind === 'card') {
       const face = slotFace(slot);
