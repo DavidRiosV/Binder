@@ -11,6 +11,7 @@ export function h(tag, props = {}, ...children) {
         else el.style[prop] = val;
       }
     }
+    else if (k === 'dataset' && typeof v === 'object') Object.assign(el.dataset, v);
     else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
     else if (k in el && typeof v !== 'string') el[k] = v;
     else el.setAttribute(k, v === true ? '' : v);
@@ -31,9 +32,9 @@ export function toast(msg, kind = 'info') {
 }
 
 /** Abre una ventana modal. `build(close)` devuelve el contenido. Devuelve una promesa que se resuelve al cerrar. */
-export function modal(title, build, { wide = false } = {}) {
+export function modal(title, build, { wide = false, cls = '' } = {}) {
   return new Promise((resolve) => {
-    const dlg = h('dialog', { class: `modal${wide ? ' modal-wide' : ''}` });
+    const dlg = h('dialog', { class: `modal${wide ? ' modal-wide' : ''}${cls ? ` ${cls}` : ''}` });
     const close = (value) => { dlg.close(); dlg.remove(); resolve(value); };
     dlg.append(
       h('header', { class: 'modal-head' },

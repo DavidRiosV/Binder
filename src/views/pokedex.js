@@ -2,8 +2,8 @@
 import { loadSpecies, GENERATIONS, generationOf, displayName, spriteUrl } from '../lib/pokedex.js';
 import { ownedIndex } from '../lib/store.js';
 import { h, errorMessage } from '../ui.js';
-import { openSearch } from './search.js';
-import { addToBinder } from './addTo.js';
+import { openCardPicker } from './cardPicker.js';
+import { addManyToBinder } from './addTo.js';
 
 export async function pokedexView(root) {
   const head = h('div', { class: 'stat-row' });
@@ -46,13 +46,14 @@ export async function pokedexView(root) {
     const shown = inGen.filter((s) => (!onlyMissing || !owned.dex.has(s.id)) && (!q || s.name.includes(q) || String(s.id) === q));
     grid.replaceChildren(...shown.map((s) => h('button', {
       type: 'button', class: `dex-cell${owned.dex.has(s.id) ? ' have' : ''}`, title: displayName(s.name),
-      onclick: () => openSearch({
-        title: `${displayName(s.name)} · #${s.id}`,
-        initial: { name: String(s.id), langs: ['es', 'en', 'ja'] },
-        onPick: async (card) => {
-          const added = await addToBinder(card);
-          if (added) { owned = await ownedIndex(); paint(); }
-          return false;
+      onclick: () => openCardPicker({
+        title: `Cartas de ${displayName(s.name)} · #${s.id}`,
+        initial: { name: String(s.id) },
+        commitLabel: (n) => (n ? `Poner ${n} en un binder` : 'Poner en un binder'),
+        onAdd: async (cards, { owned: have }) => {
+          await addManyToBinder(cards, have);
+          owned = await ownedIndex();
+          paint();
         },
       }),
     },

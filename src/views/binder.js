@@ -1,14 +1,15 @@
 import * as store from '../lib/store.js';
 import * as photos from '../lib/photos.js';
-import { imageUrl, langLabel } from '../lib/tcgdex.js';
-import { pageSize, slotsOnPage, moveSlot, spreads, spreadOfPage, PAGE_SIZES, pagesForLayout } from '../lib/grid.js';
+import { langLabel } from '../lib/tcgdex.js';
+import { pageSize, slotsOnPage, moveSlot, spreads, spreadOfPage, PAGE_SIZES, pagesForLayout, closeGap } from '../lib/grid.js';
 import { binderValue, formatEur } from '../lib/value.js';
 import { enrich } from '../lib/enrich.js';
 import { openCardSheet } from './cardSheet.js';
 import { cardRow as baseCardRow } from './addTo.js';
 import { h, modal, toast, confirmDialog, errorMessage } from '../ui.js';
 import { go } from '../router.js';
-import { openSearch } from './search.js';
+import { openCardPicker } from './cardPicker.js';
+import { slotFace } from './cardFace.js';
 
 export async function binderView(root, id) {
   root.append(h('p', { class: 'muted' }, 'Abriendo binder…'));
@@ -72,33 +73,76 @@ export async function binderView(root, id) {
 
   const views = () => spreads(binder.pages, wide.matches);
 
+  let flipping = false;
+
   function turn(d) {
     const nv = Math.min(views().length - 1, Math.max(0, view + d));
-    if (nv === view) return;
-    const leaves = [...album.children].filter((c) => c.classList.contains('leaf'));
-    const turning = d > 0 ? leaves[leaves.length - 1] : leaves[0];
+    if (nv === view || flipping) return;
+    const before = leafSnapshots();
     view = nv;
-    const ghost = turning?.cloneNode(true);
-    const geo = turning && { left: `${turning.offsetLeft}px`, top: `${turning.offsetTop}px`, width: `${turning.offsetWidth}px`, height: `${turning.offsetHeight}px` };
     paint();
-    flip(ghost, geo, d);
+    flip(before, leafSnapshots(), d);
   }
 
-  // La hoja que se pasa: una copia de la página antigua que gira sobre el lomo.
-  function flip(ghost, geo, d) {
-    if (!ghost || !ghost.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    ghost.classList.add('flipping');
-    Object.assign(ghost.style, geo);
-    const single = !wide.matches;
-    ghost.style.transformOrigin = d > 0 || single ? 'left center' : 'right center';
-    const end = single && d < 0 ? 'rotateY(90deg)' : `rotateY(${d > 0 ? -180 : 180}deg)`;
-    const shade = h('div', { class: 'flip-shade' });
-    ghost.append(shade);
-    album.append(ghost);
-    const opts = { duration: 600, easing: 'cubic-bezier(.45,.05,.55,.95)', fill: 'forwards' };
-    ghost.animate([{ transform: 'rotateY(0deg)' }, { transform: end }], opts);
-    shade.animate([{ opacity: 0 }, { opacity: 0.4 }], opts);
-    setTimeout(() => ghost.remove(), 650);
+  /** Copia de cada hoja visible con su posición dentro del álbum. */
+  function leafSnapshots() {
+    return [...album.children].filter((c) => c.classList.contains('leaf')).map((leaf) => {
+      const el = leaf.cloneNode(true);
+      const cs = getComputedStyle(leaf);
+      el.style.borderRadius = cs.borderRadius;
+      el.style.boxShadow = cs.boxShadow;
+      return { el,
+      geo: { left: `${leaf.offsetLeft}px`, top: `${leaf.offsetTop}px`, width: `${leaf.offsetWidth}px`, height: `${leaf.offsetHeight}px` } };
+    });
+  }
+
+  // Pasar página como en un álbum de verdad: la hoja tiene dos caras (la página que se va y la que llega)
+  // y gira sobre el lomo, mientras la página de debajo sigue a la vista hasta que la hoja la tapa.
+  function flip(before, after, d) {
+    if (!album.animate || !before.length || !after.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const two = wide.matches && before.length === 2 && after.length === 2;
+    const layer = (snap, cls) => {
+      const el = snap.el;
+      el.classList.add(cls);
+      Object.assign(el.style, snap.geo);
+      return el;
+    };
+    let under; let leaf; let from; let to; let origin;
+    if (two) {
+      // adelante: gira la hoja derecha hacia la izquierda; atrás: la izquierda hacia la derecha
+      const i = d > 0 ? 1 : 0;
+      under = layer(before[1 - i], 'flip-under');
+      const front = before[i].el; const back = after[1 - i].el;
+      leaf = h('div', { class: 'flip-leaf' }, h('div', { class: 'flip-face flip-front' }, front, h('div', { class: 'flip-shade' })),
+        h('div', { class: 'flip-face flip-back' }, back, h('div', { class: 'flip-shade' })));
+      Object.assign(leaf.style, before[i].geo);
+      origin = d > 0 ? 'left center' : 'right center';
+      from = 0; to = d > 0 ? -180 : 180;
+    } else {
+      // una sola página: la antigua se levanta hacia la izquierda, o la nueva llega desde la izquierda
+      under = d > 0 ? null : layer(before[0], 'flip-under');
+      const face = d > 0 ? before[0].el : after[0].el;
+      leaf = h('div', { class: 'flip-leaf' }, h('div', { class: 'flip-face flip-front' }, face, h('div', { class: 'flip-shade' })));
+      Object.assign(leaf.style, (d > 0 ? before : after)[0].geo);
+      origin = 'left center';
+      [from, to] = d > 0 ? [0, -180] : [-180, 0];
+    }
+    leaf.style.transformOrigin = origin;
+    if (under) album.append(under);
+    album.append(leaf);
+    flipping = true;
+    const opts = { duration: 760, easing: 'cubic-bezier(.33,.0,.25,1)', fill: 'forwards' };
+    const anim = leaf.animate([
+      { transform: `rotateY(${from}deg)` },
+      { transform: `rotateY(${(from + to) / 2}deg) translateZ(18px)`, offset: 0.5 },
+      { transform: `rotateY(${to}deg)` },
+    ], opts);
+    const [fs, bs] = leaf.querySelectorAll('.flip-shade');
+    fs?.animate([{ opacity: 0 }, { opacity: 0.45 }], opts);
+    bs?.animate([{ opacity: 0.45 }, { opacity: 0 }], opts);
+    const done = () => { leaf.remove(); under?.remove(); flipping = false; };
+    anim.finished.then(done, done);
+    setTimeout(done, 1200);
   }
 
   function stats() {
@@ -150,7 +194,7 @@ export async function binderView(root, id) {
     next.disabled = view >= all.length - 1;
     banner.hidden = moving == null;
     album.classList.toggle('two-up', wide.matches);
-    const ghosts = [...album.querySelectorAll('.flipping')];
+    const ghosts = [...album.querySelectorAll('.flip-leaf, .flip-under')];
     album.replaceChildren(...current.map((x) => (x === 'cover' ? coverLeaf() : pageLeaf(x))), ...ghosts);
   }
 
@@ -171,10 +215,9 @@ export async function binderView(root, id) {
     if (!slot) el.append(look().emptyBacks ? cardBack() : h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'));
     else if (slot.kind === 'card' && !slot.owned && look().missingBacks) el.append(cardBack(slot.card_name));
     else if (slot.kind === 'card') {
-      const src = imageUrl(slot.card_image, 'low');
-      el.append(src
-        ? h('img', { src, alt: '', loading: 'lazy', draggable: false })
-        : h('div', { class: 'noimg' }, h('strong', {}, slot.card_name), h('span', {}, `#${slot.card_number}`)));
+      const face = slotFace(slot);
+      face.draggable = false;
+      el.append(face);
       if (slot.card_lang && slot.card_lang !== 'en' && slot.card_lang !== 'es') el.append(h('span', { class: 'lang-tag' }, slot.card_lang.toUpperCase()));
     } else {
       const img = h('img', { alt: '', draggable: false });
@@ -224,13 +267,49 @@ export async function binderView(root, id) {
   }
 
   function emptyMenu(position) {
-    modal('Hueco vacío', (close) => h('div', { class: 'modal-body menu' },
-      h('button', { class: 'menu-item', onclick: () => { close(); pickCard(position); } }, h('strong', {}, 'Poner una carta'), h('span', {}, 'Búscala en cualquier idioma')),
-      h('button', { class: 'menu-item', onclick: () => { close(); pickPhoto(position); } }, h('strong', {}, 'Poner una foto'), h('span', {}, 'Una carta firmada, gradeada, un sobre…'))));
+    const last = Math.max(-1, ...slots.map((x) => x.position));
+    modal(`Hueco ${(position % size) + 1} · página ${Math.floor(position / size) + 1}`, (close) => h('div', { class: 'modal-body menu slot-menu' },
+      h('button', { class: 'menu-item', onclick: () => { close(); pickCard(position); } }, h('strong', {}, '＋ Añadir carta'), h('span', {}, 'Búscala por nombre, expansión, rareza o artista')),
+      h('button', { class: 'menu-item', onclick: () => { close(); pickPhoto(position); } }, h('strong', {}, '📷 Subir una foto'), h('span', {}, 'Tu carta firmada, gradeada, un sobre…')),
+      h('button', { class: 'menu-item', onclick: () => { close(); pickLink(position); } }, h('strong', {}, '🔗 Imagen desde un enlace'), h('span', {}, 'Pega la dirección de una imagen de internet')),
+      position < last ? h('button', { class: 'menu-item', onclick: () => { close(); removeGap(position); } }, h('strong', {}, '− Quitar hueco'), h('span', {}, 'Las cartas de detrás se adelantan una posición')) : null));
   }
 
-  function cardRow(card, position) {
-    return { ...baseCardRow(card, true), binder_id: binder.id, position };
+  async function removeGap(position) {
+    const changes = closeGap(slots, position);
+    if (!changes.length) return;
+    const before = slots.map((x) => ({ ...x }));
+    for (const c of changes) slots.find((x) => x.id === c.id).position = c.position;
+    paint();
+    try { await store.moveSlots(changes); } catch (err) { slots = before; paint(); toast(errorMessage(err), 'error'); }
+  }
+
+  function pickLink(position) {
+    modal('Imagen desde un enlace', (close) => {
+      const url = h('input', { type: 'url', required: true, placeholder: 'https://…/mi-carta.jpg' });
+      const caption = h('input', { maxLength: 80, placeholder: 'Ej. Pikachu ilustrador' });
+      const preview = h('div', { class: 'link-preview' });
+      const msg = h('p', { class: 'form-msg', role: 'alert' });
+      url.addEventListener('input', () => {
+        const v = url.value.trim();
+        preview.replaceChildren(/^https?:\/\//.test(v) ? h('img', { src: v, alt: 'Vista previa', onerror: () => { msg.textContent = 'No se puede cargar esa imagen. Comprueba el enlace.'; } }) : '');
+        msg.textContent = '';
+      });
+      return h('form', {
+        class: 'modal-body form',
+        onsubmit: async (e) => {
+          e.preventDefault();
+          const v = url.value.trim();
+          if (!/^https?:\/\//.test(v)) { msg.textContent = 'El enlace tiene que empezar por http:// o https://'; return; }
+          try {
+            slots.push(await store.insertSlot({ binder_id: binder.id, position, kind: 'photo', photo_path: v, title: caption.value.trim() || null }));
+            close();
+            paint();
+          } catch (err) { msg.textContent = errorMessage(err); }
+        },
+      }, h('label', {}, 'Enlace de la imagen', url), preview, h('label', {}, 'Título (opcional)', caption), msg,
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => close() }, 'Cancelar'), h('button', { class: 'btn btn-primary', type: 'submit' }, 'Poner imagen')));
+    });
   }
 
   async function insertCard(row) {
@@ -250,36 +329,32 @@ export async function binderView(root, id) {
   }
 
   function pickCard(position) {
-    openSearch({
-      title: `Carta para la página ${Math.floor(position / size) + 1}`,
-      onPick: async (card) => {
-        try {
-          await insertCard(cardRow(card, position));
-          paint();
-        } catch (err) { toast(errorMessage(err), 'error'); }
+    openCardPicker({
+      title: `Carta para el hueco ${(position % size) + 1} de la página ${Math.floor(position / size) + 1}`,
+      single: true,
+      initial: { lang: binder.lang || undefined },
+      onAdd: async ([card], { owned }) => {
+        await insertCard({ ...baseCardRow(card, owned), binder_id: binder.id, position });
+        paint();
       },
     });
   }
 
-  function nextEmpty() {
-    const used = new Set(slots.map((s) => s.position));
-    for (let p = 0; ; p++) if (!used.has(p)) return p;
-  }
-
   function addCards() {
-    openSearch({
+    openCardPicker({
       title: `Añadir cartas a ${binder.name}`,
-      onPick: async (card) => {
-        const position = nextEmpty();
-        try {
-          if (position >= binder.pages * size) binder = await store.updateBinder(binder.id, { pages: binder.pages + 1 });
-          await insertCard(cardRow(card, position));
-          const p = Math.floor(position / size);
-          view = spreadOfPage(p, wide.matches);
-          paint();
-          toast(`${card.name} añadida en la página ${p + 1}.`);
-        } catch (err) { toast(errorMessage(err), 'error'); }
-        return false;
+      currentPageOption: true,
+      onAdd: async (cards, { owned, currentPage }) => {
+        const pages = visiblePages();
+        const start = currentPage && pages.length ? pages[0] * size : 0;
+        const res = await store.addCardsToBinder(binder, cards.map((c) => baseCardRow(c, owned)), start);
+        binder = res.binder;
+        slots.push(...res.slots);
+        startEnrich(res.slots);
+        const first = Math.min(...res.slots.map((x) => x.position));
+        view = spreadOfPage(Math.floor(first / size), wide.matches);
+        paint();
+        toast(cards.length === 1 ? `${cards[0].name} añadida en la página ${Math.floor(first / size) + 1}.` : `${cards.length} cartas añadidas desde la página ${Math.floor(first / size) + 1}.`);
       },
     });
   }
@@ -420,7 +495,7 @@ export async function binderView(root, id) {
     enrich(list, () => {
       if (!document.body.contains(album)) return;
       clearTimeout(repaintTimer);
-      repaintTimer = setTimeout(() => { if (!document.querySelector('dialog[open]') && !album.querySelector('.flipping')) paint(); }, 400);
+      repaintTimer = setTimeout(() => { if (!document.querySelector('dialog[open]') && !flipping) paint(); }, 400);
     });
   }
 

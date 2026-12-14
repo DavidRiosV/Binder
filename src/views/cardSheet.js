@@ -1,6 +1,7 @@
 // Ficha de una carta: imagen, datos, precio y los datos de tu copia.
 import * as store from '../lib/store.js';
-import { imageUrl, langLabel } from '../lib/tcgdex.js';
+import { langLabel, typeLabel, rarityLabel } from '../lib/tcgdex.js';
+import { slotFace } from './cardFace.js';
 import { formatEur } from '../lib/value.js';
 import { h, modal, toast, errorMessage } from '../ui.js';
 
@@ -13,7 +14,6 @@ export function cardmarketUrl(name) {
 /** Abre la ficha. actions: { onChange(slot), onMove(), onRemove() } (todas opcionales). */
 export function openCardSheet(slot, { onChange, onMove, onRemove, binderName } = {}) {
   return modal(slot.card_name, (close) => {
-    const src = imageUrl(slot.card_image, 'high');
     const acquired = h('input', { type: 'date', value: slot.acquired_at ?? '' });
     const condition = h('select', {}, h('option', { value: '' }, '—'), CONDITIONS.map((c) => h('option', { value: c, selected: slot.condition === c }, c)));
     const paid = h('input', { type: 'number', min: 0, step: '0.01', value: slot.price_paid ?? '', placeholder: '0,00' });
@@ -25,7 +25,8 @@ export function openCardSheet(slot, { onChange, onMove, onRemove, binderName } =
         return true;
       } catch (err) { toast(errorMessage(err), 'error'); return false; }
     };
-    const row = (label, value) => (value == null || value === '' ? null : [h('dt', {}, label), h('dd', {}, value)]);
+    const fact = (label, value) => (value == null || value === '' ? null : h('div', { class: 'fact' }, h('span', {}, label), h('strong', {}, String(value))));
+    const types = slot.types?.length ? slot.types.map(typeLabel).join(', ') : null;
     const ownedBtn = h('button', {
       class: `btn ${slot.owned ? '' : 'btn-primary'}`,
       onclick: async () => {
@@ -35,25 +36,36 @@ export function openCardSheet(slot, { onChange, onMove, onRemove, binderName } =
       },
     }, slot.owned ? 'Ya no la tengo' : 'La tengo');
 
-    return h('div', { class: 'modal-body detail' },
-      h('div', { class: 'detail-img' },
-        src ? h('img', { src, alt: slot.card_name })
-          : h('div', { class: 'noimg big' }, h('strong', {}, slot.card_name), h('span', {}, 'Sin imagen en el catálogo'))),
-      h('div', { class: 'detail-info' },
+    const face = h('div', { class: 'sheet-card' }, slotFace(slot, { quality: 'high', lazy: false }));
+    // Brillo que sigue al ratón, como al inclinar una carta de verdad
+    face.addEventListener('pointermove', (e) => {
+      const r = face.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width; const y = (e.clientY - r.top) / r.height;
+      face.style.setProperty('--rx', `${(0.5 - y) * 10}deg`);
+      face.style.setProperty('--ry', `${(x - 0.5) * 12}deg`);
+      face.style.setProperty('--gx', `${x * 100}%`);
+      face.style.setProperty('--gy', `${y * 100}%`);
+    });
+    face.addEventListener('pointerleave', () => { for (const k of ['--rx', '--ry']) face.style.setProperty(k, '0deg'); });
+
+    return h('div', { class: 'modal-body sheet-body' },
+      h('div', { class: 'sheet-left' },
+        face,
         h('div', { class: 'price-box' },
-          h('span', { class: 'price-big' }, formatEur(slot.price_eur)),
           h('span', { class: 'muted' }, slot.price_eur == null ? 'Sin precio en Cardmarket' : 'Tendencia en Cardmarket'),
-          h('a', { href: cardmarketUrl(slot.card_name), target: '_blank', rel: 'noopener' }, 'Ver en Cardmarket')),
-        h('dl', {},
-          row('Expansión', slot.set_name),
-          row('Año', slot.year),
-          row('Número', slot.card_number),
-          row('Idioma', langLabel(slot.card_lang)),
-          row('Rareza', slot.rarity),
-          row('Tipo', slot.types?.join(', ') || slot.category),
-          row('Artista', slot.illustrator),
-          row('Binder', binderName),
-          row('Estado', slot.owned ? 'La tienes' : 'Te falta')),
+          slot.price_eur == null ? null : h('span', { class: 'price-big' }, formatEur(slot.price_eur)),
+          h('a', { href: cardmarketUrl(slot.card_name), target: '_blank', rel: 'noopener' }, 'Buscarla en Cardmarket'))),
+      h('div', { class: 'sheet-right' },
+        h('div', { class: 'sheet-tags' },
+          h('span', { class: `status-pill ${slot.owned ? 'is-owned' : ''}` }, slot.owned ? 'La tienes' : 'Te falta'),
+          h('span', { class: 'tag' }, langLabel(slot.card_lang)),
+          slot.year ? h('span', { class: 'tag' }, String(slot.year)) : null),
+        h('p', { class: 'sheet-set' }, [slot.set_name, slot.card_number ? `#${slot.card_number}` : null].filter(Boolean).join(' · ') || 'Expansión desconocida'),
+        h('div', { class: 'facts' },
+          fact('Rareza', rarityLabel(slot.rarity)),
+          fact('Tipo', types ?? slot.category),
+          fact('Artista', slot.illustrator),
+          fact('Binder', binderName)),
         slot.owned ? h('form', {
           class: 'form copy-form',
           onsubmit: async (e) => {
@@ -63,12 +75,11 @@ export function openCardSheet(slot, { onChange, onMove, onRemove, binderName } =
         },
         h('h3', {}, 'Tu copia'),
         h('div', { class: 'two-col' }, h('label', {}, 'Fecha de obtención', acquired), h('label', {}, 'Estado', condition)),
-        h('label', {}, 'Lo que pagaste (€)', paid),
-        h('label', {}, 'Notas', notes),
+        h('div', { class: 'two-col' }, h('label', {}, 'Lo que pagaste (€)', paid), h('label', {}, 'Notas', notes)),
         h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'submit' }, 'Guardar'))) : null,
-        h('div', { class: 'actions stack' },
+        h('div', { class: 'sheet-actions' },
           ownedBtn,
-          onMove ? h('button', { class: 'btn', onclick: () => { close(); onMove(); } }, 'Mover a otro hueco') : null,
+          onMove ? h('button', { class: 'btn', onclick: () => { close(); onMove(); } }, 'Mover de hueco') : null,
           onRemove ? h('button', { class: 'btn btn-danger', onclick: () => { close(); onRemove(); } }, 'Quitar del binder') : null)));
-  }, { wide: true });
+  }, { cls: 'modal-card' });
 }

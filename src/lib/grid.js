@@ -63,3 +63,19 @@ export function spreads(pages, twoUp) {
 export function spreadOfPage(page, twoUp) {
   return twoUp ? Math.floor((page + 1) / 2) : page + 1;
 }
+
+/** Las primeras `count` posiciones libres desde `start` (sin límite: el binder crece si hace falta). */
+export function freePositions(slots, count, start = 0) {
+  const used = new Set(slots.map((s) => s.position));
+  const out = [];
+  for (let p = start; out.length < count; p++) if (!used.has(p)) out.push(p);
+  return out;
+}
+
+/** Quitar un hueco vacío: todo lo que viene detrás retrocede una posición. Devuelve los cambios. */
+export function closeGap(slots, position) {
+  if (slots.some((s) => s.position === position)) return [];
+  return slots.filter((s) => s.position > position)
+    .sort((a, b) => a.position - b.position)
+    .map((s) => ({ id: s.id, position: s.position - 1 }));
+}

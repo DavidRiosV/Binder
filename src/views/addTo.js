@@ -38,3 +38,23 @@ export async function addToBinder(card) {
           : h('p', { class: 'muted' }, 'Aún no tienes binders. Crea uno en Mis binders.')));
   });
 }
+
+/** Elegir binder para varias cartas a la vez (desde Buscar o la Pokédex). Lanza error si algo falla. */
+export async function addManyToBinder(cards, owned = true) {
+  const binders = await store.listBindersBasic();
+  if (!binders.length) throw new Error('Aún no tienes binders. Crea uno en Binders y vuelve aquí.');
+  const n = cards.length;
+  const done = await modal(n === 1 ? `¿Dónde pongo ${cards[0].name}?` : `¿Dónde pongo estas ${n} cartas?`, (close) => h('div', { class: 'modal-body menu' },
+    binders.map((b) => h('button', {
+      class: 'menu-item binder-pick', style: { '--cover': b.cover_color },
+      onclick: async (e) => {
+        e.currentTarget.disabled = true;
+        try {
+          await store.addCardsToBinder(b, cards.map((c) => cardRow(c, owned)));
+          toast(n === 1 ? `${cards[0].name} añadida a ${b.name}.` : `${n} cartas añadidas a ${b.name}.`);
+          close(true);
+        } catch (err) { toast(errorMessage(err), 'error'); e.currentTarget.disabled = false; }
+      },
+    }, h('strong', {}, b.name), h('span', {}, `${b.cols}×${b.rows} · ${b.pages} páginas`)))));
+  if (!done) throw new Error('No se ha añadido ninguna carta.');
+}

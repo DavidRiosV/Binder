@@ -1,6 +1,7 @@
 // Colección: todas las cartas que tienes, en todos tus binders.
 import * as store from '../lib/store.js';
-import { imageUrl, langLabel, LANGS } from '../lib/tcgdex.js';
+import { langLabel, LANGS } from '../lib/tcgdex.js';
+import { slotFace } from './cardFace.js';
 import { binderValue, formatEur } from '../lib/value.js';
 import { enrich } from '../lib/enrich.js';
 import { h, errorMessage } from '../ui.js';
@@ -68,12 +69,11 @@ export async function collectionView(root) {
       return;
     }
     grid.replaceChildren(...shown.map((c) => {
-      const src = imageUrl(c.card_image, 'low');
       return h('button', {
         class: 'coll-card', type: 'button',
         onclick: () => openCardSheet(c, { binderName: c.binders?.name, onChange: () => { if (!c.owned) cards = cards.filter((x) => x !== c); paint(); } }),
       },
-      src ? h('img', { src, alt: '', loading: 'lazy' }) : h('div', { class: 'noimg' }, h('strong', {}, c.card_name), h('span', {}, c.card_number)),
+      h('div', { class: 'coll-img' }, slotFace(c)),
       h('span', { class: 'coll-name' }, c.card_name),
       h('span', { class: 'coll-meta' }, [c.set_name, c.year, langLabel(c.card_lang)].filter(Boolean).join(' · ')),
       h('span', { class: 'coll-price' }, formatEur(c.price_eur)));

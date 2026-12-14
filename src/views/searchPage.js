@@ -1,20 +1,14 @@
-// Apartado Buscar: buscador de cartas a pantalla completa.
-import { h } from '../ui.js';
-import { searchPanel } from './search.js';
-import { addToBinder } from './addTo.js';
+// Apartado Buscar: la misma ventana de añadir cartas, a toda la página; al final eliges el binder.
+import { openCardPicker } from './cardPicker.js';
+import { addManyToBinder } from './addTo.js';
 
-export function searchView(root) {
-  const panel = searchPanel({
-    onPick: async (card) => {
-      const added = await addToBinder(card);
-      if (added) panel.refreshOwned();
-      return false;
-    },
+export function searchView(root, query = '') {
+  const q = new URLSearchParams(query).get('q') ?? '';
+  openCardPicker({
+    title: 'Buscar cartas',
+    container: root,
+    initial: { name: q },
+    commitLabel: (n) => (n ? `Poner ${n} en un binder` : 'Poner en un binder'),
+    onAdd: (cards, { owned }) => addManyToBinder(cards, owned),
   });
-  root.append(
-    h('div', { class: 'page-head' },
-      h('div', {}, h('h1', {}, 'Buscar cartas'),
-        h('p', { class: 'muted' }, 'Escribe el nombre de un Pokémon en español o inglés y verás sus cartas en todos los idiomas que elijas, también en japonés o chino.'))),
-    h('div', { class: 'search-page' }, panel.el));
-  panel.focus();
 }

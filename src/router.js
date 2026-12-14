@@ -19,6 +19,9 @@ async function render() {
     if (m) {
       root.replaceChildren();
       window.scrollTo(0, 0);
+      root.classList.remove('page-enter');
+      void root.offsetWidth;
+      root.classList.add('page-enter');
       await view(root, ...m.slice(1));
       return;
     }

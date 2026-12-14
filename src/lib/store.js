@@ -1,5 +1,6 @@
 // Lectura y escritura en Supabase. Se guarda por celda, nunca el binder entero.
 import { supabase } from './supabase.js';
+import { freePositions } from './grid.js';
 
 function check({ data, error }) {
   if (error) throw new Error(error.message);
@@ -80,6 +81,18 @@ export async function setOwnedForBinder(binderId, owned) {
 
 export async function listBindersBasic() {
   return check(await supabase.from('binders').select('id, name, rows, cols, pages, cover_color').order('created_at', { ascending: false }));
+}
+
+/** Pone varias cartas en los primeros huecos libres (desde `start`), añadiendo páginas si hace falta. */
+export async function addCardsToBinder(binder, rows, start = 0) {
+  const used = check(await supabase.from('slots').select('position').eq('binder_id', binder.id));
+  const positions = freePositions(used, rows.length, start);
+  const size = binder.rows * binder.cols;
+  const needed = Math.floor(Math.max(...positions) / size) + 1;
+  let updated = binder;
+  if (needed > binder.pages) updated = await updateBinder(binder.id, { pages: needed });
+  const inserted = check(await supabase.from('slots').insert(rows.map((r, i) => ({ ...r, binder_id: binder.id, position: positions[i] }))).select());
+  return { binder: updated, slots: inserted };
 }
 
 /** Pone una carta en el primer hueco libre del binder, añadiendo una página si hace falta. */

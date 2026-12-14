@@ -37,9 +37,10 @@ export function filterParams({ dexId, rarity, type, category, illustrator, setId
   return q;
 }
 
-export function cardsUrl({ lang, name, setId, page, perPage, filters }) {
+export function cardsUrl({ lang, name, setId, page, perPage, filters, sort }) {
   const q = new URLSearchParams();
   if (name) q.set('name', `like:${name}`);
+  if (sort?.field) { q.set('sort:field', sort.field); q.set('sort:order', sort.order ?? 'ASC'); }
   for (const [k, v] of Object.entries(filterParams({ setId, ...filters }))) q.set(k, v);
   if (page) {
     q.set('pagination:page', String(page));
@@ -55,12 +56,12 @@ async function getJson(url) {
 }
 
 /** Busca en varios idiomas a la vez. Un idioma que falla no rompe la búsqueda. */
-export async function searchCards({ langs, name, setId, page = 1, perPage = 30, filters, filtersFor }) {
+export async function searchCards({ langs, name, setId, page = 1, perPage = 30, filters, filtersFor, sort }) {
   const results = await Promise.allSettled(
     langs.map(async (lang) => {
       const f = filtersFor ? filtersFor(lang) : filters;
       if (f === null) return [];
-      const list = await getJson(cardsUrl({ lang, name, setId, page, perPage, filters: f }));
+      const list = await getJson(cardsUrl({ lang, name, setId, page, perPage, filters: f, sort }));
       return (Array.isArray(list) ? list : []).map((c) => ({ ...c, lang }));
     }),
   );
@@ -138,4 +139,75 @@ export async function filterOptions(lang) {
     .then(([rarities, types, categories]) => ({ rarities, types, categories }));
   optionsCache.set(lang, p);
   return p;
+}
+
+const setsByDate = new Map();
+
+/** Expansiones de un idioma, de la más nueva a la más antigua. */
+export function listSetsNewest(lang) {
+  if (!setsByDate.has(lang)) {
+    setsByDate.set(lang, getJson(`${API}/${lang}/sets?sort:field=releaseDate&sort:order=DESC`)
+      .then((s) => (Array.isArray(s) ? s : []))
+      .catch((err) => { setsByDate.delete(lang); throw err; }));
+  }
+  return setsByDate.get(lang);
+}
+
+const cardCache = new Map();
+
+/** Carta completa (precio, rareza…) guardada en memoria para no pedirla dos veces. */
+export function cardCached(lang, id) {
+  const key = `${lang}/${id}`;
+  if (!cardCache.has(key)) cardCache.set(key, getCard(lang, id).catch((err) => { cardCache.delete(key); throw err; }));
+  return cardCache.get(key);
+}
+
+/** Precio de tendencia en Cardmarket (EUR) de una carta completa, o null. */
+export function cardPrice(card) {
+  const cm = card?.pricing?.cardmarket;
+  if (!cm) return null;
+  return cm.trend ?? cm.avg ?? cm['trend-holo'] ?? cm['avg-holo'] ?? null;
+}
+
+const TYPE_COLORS = [
+  ['#6aa84f', ['grass', 'planta', 'plante', 'pflanze', 'erba', 'grama', '草', '풀']],
+  ['#e4572e', ['fire', 'fuego', 'feu', 'feuer', 'fuoco', 'fogo', '炎', '火', '불꽃']],
+  ['#2e86ab', ['water', 'agua', 'eau', 'wasser', 'acqua', 'água', '水', '물']],
+  ['#f2c230', ['lightning', 'rayo', 'électrique', 'elektro', 'lampo', 'elétrico', '雷', '電', '번개']],
+  ['#9b59b6', ['psychic', 'psíquico', 'psy', 'psycho', 'psico', '超', '초']],
+  ['#b5651d', ['fighting', 'lucha', 'combat', 'kampf', 'lotta', 'luta', '闘', '鬥', '斗', '격투']],
+  ['#2c3e50', ['darkness', 'oscura', 'obscurité', 'finsternis', 'oscurità', 'escuridão', '悪', '惡', '恶', '악']],
+  ['#95a5a6', ['metal', 'métal', '鋼', '钢', '강철']],
+  ['#d9d9d9', ['colorless', 'incolora', 'incolore', 'farblos', 'incolor', '無色', '无色', '무색']],
+  ['#c9a227', ['dragon', 'dragón', 'drache', 'drago', 'dragão', 'ドラゴン', '龍', '龙', '드래곤']],
+  ['#f19cbb', ['fairy', 'hada', 'fée', 'fee', 'folletto', 'fada', 'フェアリー', '妖精', '페어리']],
+];
+
+const TYPE_ES = ['Planta', 'Fuego', 'Agua', 'Rayo', 'Psíquico', 'Lucha', 'Oscuro', 'Metálico', 'Incoloro', 'Dragón', 'Hada'];
+
+/** Nombre en español de un tipo de energía venga en el idioma que venga. */
+export function typeLabel(name) {
+  const n = String(name ?? '').toLowerCase();
+  const i = TYPE_COLORS.findIndex(([, names]) => names.includes(n));
+  return i >= 0 ? TYPE_ES[i] : name;
+}
+
+const RARITY_ES = {
+  'common': 'Común', 'uncommon': 'Infrecuente', 'rare': 'Rara', 'rare holo': 'Rara holo', 'double rare': 'Rara doble',
+  'ultra rare': 'Ultra rara', 'illustration rare': 'Rara ilustración', 'special illustration rare': 'Rara ilustración especial',
+  'hyper rare': 'Hiper rara', 'secret rare': 'Rara secreta', 'shiny rare': 'Rara variocolor', 'shiny ultra rare': 'Ultra rara variocolor',
+  'ace spec rare': 'AS TÁCTICO', 'promo': 'Promo', 'holo rare': 'Rara holo', 'rare holo v': 'Rara holo V', 'rare holo vmax': 'Rara holo VMAX',
+  'amazing rare': 'Rara asombrosa', 'radiant rare': 'Rara radiante', 'black white rare': 'Rara blanca y negra', 'mega hyper rare': 'Mega hiper rara',
+};
+
+/** Rareza para mostrar: traduce las inglesas más comunes y oculta «None». */
+export function rarityLabel(r) {
+  if (!r || /^none$/i.test(r)) return null;
+  return RARITY_ES[r.toLowerCase()] ?? r;
+}
+
+/** Color de un tipo de energía, venga en el idioma que venga. */
+export function typeColor(name) {
+  const n = String(name ?? '').toLowerCase();
+  return TYPE_COLORS.find(([, names]) => names.includes(n))?.[0] ?? '#7f8aa3';
 }

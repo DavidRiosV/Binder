@@ -23,7 +23,11 @@ export async function upload(blob) {
 
 const cache = new Map();
 
+/** Una celda puede guardar una imagen subida (ruta en Storage) o un enlace a una imagen de internet. */
+export const isLink = (path) => /^https?:\/\//.test(path ?? '');
+
 export async function url(path) {
+  if (isLink(path)) return path;
   if (cache.has(path)) return cache.get(path);
   const { data, error } = await supabase.storage.from('photos').createSignedUrl(path, 60 * 60 * 24);
   if (error) throw new Error(error.message);
@@ -32,5 +36,5 @@ export async function url(path) {
 }
 
 export async function remove(path) {
-  if (path) await supabase.storage.from('photos').remove([path]);
+  if (path && !isLink(path)) await supabase.storage.from('photos').remove([path]);
 }

@@ -80,3 +80,40 @@ describe('detalles de carta', () => {
     expect(q).toEqual({ dexId: 'eq:778', rarity: 'eq:Rara', types: 'eq:Agua', category: 'eq:Pokémon', illustrator: 'like:Kimura', 'set.id': 'eq:sv01' });
   });
 });
+
+import { typeColor, cardsUrl as cardsUrl2 } from '../src/lib/tcgdex.js';
+
+describe('typeColor', () => {
+  it('reconoce tipos en varios idiomas', () => {
+    expect(typeColor('Fuego')).toBe(typeColor('Fire'));
+    expect(typeColor('炎')).toBe(typeColor('Fire'));
+    expect(typeColor('Agua')).not.toBe(typeColor('Fuego'));
+  });
+  it('da un color neutro a lo desconocido', () => {
+    expect(typeColor('Xyz')).toMatch(/^#/);
+  });
+});
+
+describe('cardsUrl con orden', () => {
+  it('añade sort:field y sort:order', () => {
+    const u = decodeURIComponent(cardsUrl2({ lang: 'es', page: 1, sort: { field: 'name', order: 'DESC' } }));
+    expect(u).toContain('sort:field=name');
+    expect(u).toContain('sort:order=DESC');
+  });
+});
+
+import { typeLabel, rarityLabel } from '../src/lib/tcgdex.js';
+
+describe('typeLabel y rarityLabel', () => {
+  it('traduce tipos al español', () => {
+    expect(typeLabel('Psychic')).toBe('Psíquico');
+    expect(typeLabel('炎')).toBe('Fuego');
+    expect(typeLabel('Rarísimo')).toBe('Rarísimo');
+  });
+  it('oculta la rareza None y traduce las comunes', () => {
+    expect(rarityLabel('None')).toBeNull();
+    expect(rarityLabel(null)).toBeNull();
+    expect(rarityLabel('Double rare')).toBe('Rara doble');
+    expect(rarityLabel('Común')).toBe('Común');
+  });
+});

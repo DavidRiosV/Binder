@@ -71,3 +71,25 @@ describe('álbum a doble página', () => {
     expect(spreadOfPage(4, false)).toBe(5);
   });
 });
+
+import { freePositions, closeGap } from '../src/lib/grid.js';
+
+describe('freePositions', () => {
+  it('devuelve los huecos libres a partir de una posición', () => {
+    const slots = [{ position: 9 }, { position: 11 }];
+    expect(freePositions(slots, 3, 9)).toEqual([10, 12, 13]);
+  });
+  it('empieza en 0 por defecto', () => {
+    expect(freePositions([{ position: 0 }], 2)).toEqual([1, 2]);
+  });
+});
+
+describe('closeGap', () => {
+  it('mueve una posición atrás todo lo que hay después del hueco', () => {
+    const slots = [{ id: 'a', position: 1 }, { id: 'b', position: 4 }, { id: 'c', position: 6 }];
+    expect(closeGap(slots, 3)).toEqual([{ id: 'b', position: 3 }, { id: 'c', position: 5 }]);
+  });
+  it('no hace nada si el hueco está ocupado', () => {
+    expect(closeGap([{ id: 'a', position: 3 }, { id: 'b', position: 5 }], 3)).toEqual([]);
+  });
+});
