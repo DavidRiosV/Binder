@@ -3,6 +3,7 @@ import { LANGS, listSets, getSet, imageUrl } from '../lib/tcgdex.js';
 import { PAGE_SIZES, pagesNeeded } from '../lib/grid.js';
 import { h, modal, toast, errorMessage } from '../ui.js';
 import { go } from '../router.js';
+import { formatEur } from '../lib/value.js';
 
 const COVERS = ['#e4572e', '#2e86ab', '#3d9970', '#8e5bd6', '#f2b630', '#c8463c', '#1d2a44', '#d65b9a'];
 
@@ -37,7 +38,7 @@ export async function bindersView(root) {
         h('span', { class: 'cover-title' }, b.name),
         b.kind === 'set' && b.set_name ? h('span', { class: 'cover-sub' }, b.set_name) : null),
       h('div', { class: 'binder-meta' },
-        h('span', {}, `${b.owned}/${b.total} cartas`),
+        h('span', { class: 'meta-row' }, h('span', {}, `${b.owned}/${b.total} cartas`), b.value ? h('span', {}, formatEur(b.value)) : null),
         h('div', { class: 'bar', 'aria-label': `${pct}% completado` }, h('span', { style: { width: `${pct}%` } }))));
   }));
 }
@@ -110,7 +111,7 @@ function newBinder() {
         sizePicker.querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', 'false'));
         e.currentTarget.setAttribute('aria-pressed', 'true');
       },
-    }, `${s.rows}×${s.cols}`)));
+    }, `${s.cols}×${s.rows}`)));
 
     const colorPicker = h('div', { class: 'chips' }, COVERS.map((c) => h('button', {
       type: 'button', class: 'swatch', style: { background: c }, 'aria-label': `Color ${c}`, 'aria-pressed': String(c === color),

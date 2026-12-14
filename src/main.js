@@ -5,11 +5,17 @@ import { route, start, go } from './router.js';
 import { loginView } from './views/login.js';
 import { bindersView } from './views/binders.js';
 import { binderView } from './views/binder.js';
+import { collectionView } from './views/collection.js';
+import { searchView } from './views/searchPage.js';
+import { pokedexView } from './views/pokedex.js';
 
 const root = document.getElementById('app');
 
 route(/^\/$/, (el) => bindersView(el));
 route(/^\/b\/([\w-]+)$/, (el, id) => binderView(el, id));
+route(/^\/coleccion$/, (el) => collectionView(el));
+route(/^\/buscar$/, (el) => searchView(el));
+route(/^\/pokedex$/, (el) => pokedexView(el));
 
 function setupMissing() {
   root.replaceChildren(h('main', { class: 'center-screen' },
@@ -25,7 +31,10 @@ function shell(user) {
     h('header', { class: 'topbar' },
       h('a', { class: 'brand', href: '#/' }, 'Binder'),
       h('nav', {},
-        h('a', { href: '#/' }, 'Mis binders')),
+        h('a', { href: '#/' }, 'Binders'),
+        h('a', { href: '#/coleccion' }, 'Colección'),
+        h('a', { href: '#/buscar' }, 'Buscar'),
+        h('a', { href: '#/pokedex' }, 'Pokédex')),
       h('div', { class: 'user' },
         h('span', { class: 'muted user-email' }, user.email),
         h('button', { class: 'btn btn-ghost', onclick: () => supabase.auth.signOut() }, 'Salir'))),

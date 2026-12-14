@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pageSize, pagesNeeded, slotsOnPage, moveSlot, PAGE_SIZES } from '../src/lib/grid.js';
+import { pageSize, pagesNeeded, slotsOnPage, moveSlot, PAGE_SIZES, pagesForLayout } from '../src/lib/grid.js';
 
 describe('grid', () => {
   it('pageSize multiplica filas por columnas', () => {
@@ -7,8 +7,15 @@ describe('grid', () => {
     expect(pageSize({ rows: 3, cols: 4 })).toBe(12);
   });
 
-  it('ofrece los tamaños 2x2, 3x3, 3x4 y 4x4', () => {
-    expect(PAGE_SIZES.map((s) => `${s.rows}x${s.cols}`)).toEqual(['2x2', '3x3', '3x4', '4x4']);
+  it('ofrece las distribuciones de 2×2 a 6×6 (columnas × filas)', () => {
+    expect(PAGE_SIZES.map((s) => `${s.cols}x${s.rows}`)).toEqual(['2x2', '3x3', '4x3', '4x4', '4x5', '5x4', '5x5', '6x6']);
+  });
+
+  it('pagesForLayout mantiene todas las cartas al cambiar de distribución', () => {
+    const slots = [{ position: 0 }, { position: 40 }];
+    expect(pagesForLayout(slots, { pages: 5, rows: 3, cols: 3 }, 2, 2)).toBe(12);
+    expect(pagesForLayout(slots, { pages: 5, rows: 3, cols: 3 }, 6, 6)).toBe(2);
+    expect(pagesForLayout([], { pages: 1, rows: 2, cols: 2 }, 6, 6)).toBe(1);
   });
 
   it('pagesNeeded crece para que quepan todas las cartas de un master set', () => {

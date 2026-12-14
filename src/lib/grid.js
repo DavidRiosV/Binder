@@ -1,11 +1,23 @@
 // Cálculos de la cuadrícula del binder. Sin dependencias: se prueban en tests/grid.test.js.
 
+// Distribuciones de página: columnas × filas
 export const PAGE_SIZES = [
-  { rows: 2, cols: 2 },
-  { rows: 3, cols: 3 },
-  { rows: 3, cols: 4 },
-  { rows: 4, cols: 4 },
+  { cols: 2, rows: 2 },
+  { cols: 3, rows: 3 },
+  { cols: 4, rows: 3 },
+  { cols: 4, rows: 4 },
+  { cols: 4, rows: 5 },
+  { cols: 5, rows: 4 },
+  { cols: 5, rows: 5 },
+  { cols: 6, rows: 6 },
 ];
+
+/** Páginas que necesita el binder al cambiar de distribución, sin perder cartas ni huecos. */
+export function pagesForLayout(slots, oldBinder, rows, cols) {
+  const maxPos = slots.reduce((m, s) => Math.max(m, s.position), -1);
+  const capacity = oldBinder.pages * oldBinder.rows * oldBinder.cols;
+  return Math.max(1, Math.ceil((maxPos + 1) / (rows * cols)), Math.ceil(capacity / (rows * cols)));
+}
 
 export function pageSize(binder) {
   return binder.rows * binder.cols;

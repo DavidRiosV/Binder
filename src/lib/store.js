@@ -8,10 +8,11 @@ function check({ data, error }) {
 
 export async function listBinders() {
   const binders = check(await supabase.from('binders').select('*').order('created_at', { ascending: false }));
-  const slots = check(await supabase.from('slots').select('binder_id, kind, owned'));
+  const slots = check(await supabase.from('slots').select('binder_id, kind, owned, price_eur'));
   return binders.map((b) => {
     const mine = slots.filter((s) => s.binder_id === b.id && s.kind === 'card');
-    return { ...b, total: mine.length, owned: mine.filter((s) => s.owned).length };
+    const value = mine.reduce((sum, s) => sum + (s.owned && s.price_eur != null ? Number(s.price_eur) : 0), 0);
+    return { ...b, total: mine.length, owned: mine.filter((s) => s.owned).length, value };
   });
 }
 
@@ -55,4 +56,38 @@ export async function moveSlots(changes) {
 
 export async function deleteSlot(id) {
   check(await supabase.from('slots').delete().eq('id', id));
+}
+
+/** Todas las cartas que tienes, en todos tus binders (la Colección). */
+export async function listOwned() {
+  return check(await supabase.from('slots').select('*, binders(name)').eq('kind', 'card').eq('owned', true).order('acquired_at', { ascending: false, nullsFirst: false }));
+}
+
+/** Identificadores de las cartas que tienes, para marcar «la tienes» en buscador y Pokédex. */
+export async function ownedIndex() {
+  const rows = check(await supabase.from('slots').select('card_id, card_lang, dex_ids').eq('kind', 'card').eq('owned', true));
+  const cards = new Set(rows.map((r) => `${r.card_lang}/${r.card_id}`));
+  const dex = new Set(rows.flatMap((r) => r.dex_ids ?? []));
+  return { cards, dex };
+}
+
+export async function setOwnedForBinder(binderId, owned) {
+  const patch = { owned, updated_at: new Date().toISOString() };
+  if (owned) patch.acquired_at = new Date().toISOString().slice(0, 10);
+  const q = supabase.from('slots').update(patch).eq('binder_id', binderId).eq('kind', 'card').eq('owned', !owned);
+  return check(await (owned ? q.is('acquired_at', null) : q).select());
+}
+
+export async function listBindersBasic() {
+  return check(await supabase.from('binders').select('id, name, rows, cols, pages, cover_color').order('created_at', { ascending: false }));
+}
+
+/** Pone una carta en el primer hueco libre del binder, añadiendo una página si hace falta. */
+export async function addCardToBinder(binder, row) {
+  const used = new Set(check(await supabase.from('slots').select('position').eq('binder_id', binder.id)).map((r) => r.position));
+  let position = 0;
+  while (used.has(position)) position++;
+  const size = binder.rows * binder.cols;
+  if (position >= binder.pages * size) await updateBinder(binder.id, { pages: Math.floor(position / size) + 1 });
+  return insertSlot({ ...row, binder_id: binder.id, position });
 }

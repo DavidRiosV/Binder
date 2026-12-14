@@ -52,3 +52,31 @@ describe('tcgdex', () => {
     expect(res.map((c) => c.id)).toEqual(['en-1']);
   });
 });
+
+import { cardDetails, filterParams } from '../src/lib/tcgdex.js';
+
+describe('detalles de carta', () => {
+  const card = {
+    id: 'sv03.5-025', localId: '025', name: 'Pikachu', rarity: 'Common', category: 'Pokemon', types: ['Lightning'],
+    illustrator: 'Naoyo Kimura', dexId: [25], set: { id: 'sv03.5', name: '151' },
+    pricing: { cardmarket: { trend: 0.17, avg: 0.2, 'trend-holo': 0.78 } },
+  };
+  it('extrae set, año, rareza, tipo, artista, Pokédex y precio de Cardmarket', () => {
+    const d = cardDetails(card, { releaseDate: '2023-09-22' });
+    expect(d).toMatchObject({ set_id: 'sv03.5', set_name: '151', year: 2023, rarity: 'Common', category: 'Pokemon', types: ['Lightning'], illustrator: 'Naoyo Kimura', dex_ids: [25], price_eur: 0.17 });
+    expect(d.details_at).toBeTruthy();
+    expect(d.price_updated_at).toBeTruthy();
+  });
+  it('sin precio de Cardmarket deja el precio vacío', () => {
+    const d = cardDetails({ ...card, pricing: null }, null);
+    expect(d.price_eur).toBeNull();
+    expect(d.year).toBeNull();
+  });
+  it('usa la tendencia holo si no hay normal', () => {
+    expect(cardDetails({ ...card, pricing: { cardmarket: { 'trend-holo': 3 } } }, null).price_eur).toBe(3);
+  });
+  it('filterParams traduce filtros a la sintaxis de TCGdex', () => {
+    const q = filterParams({ dexId: 778, rarity: 'Rara', type: 'Agua', category: 'Pokémon', illustrator: 'Kimura', setId: 'sv01' });
+    expect(q).toEqual({ dexId: 'eq:778', rarity: 'eq:Rara', types: 'eq:Agua', category: 'eq:Pokémon', illustrator: 'like:Kimura', 'set.id': 'eq:sv01' });
+  });
+});
