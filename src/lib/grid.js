@@ -79,3 +79,10 @@ export function closeGap(slots, position) {
     .sort((a, b) => a.position - b.position)
     .map((s) => ({ id: s.id, position: s.position - 1 }));
 }
+
+/** Insertar un hueco justo después de `position`: lo que viene detrás avanza una posición. */
+export function openGap(slots, position) {
+  return slots.filter((s) => s.position > position)
+    .sort((a, b) => b.position - a.position)
+    .map((s) => ({ id: s.id, position: s.position + 1 }));
+}

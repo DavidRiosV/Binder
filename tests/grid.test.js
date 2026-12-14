@@ -93,3 +93,12 @@ describe('closeGap', () => {
     expect(closeGap([{ id: 'a', position: 3 }, { id: 'b', position: 5 }], 3)).toEqual([]);
   });
 });
+
+import { openGap } from '../src/lib/grid.js';
+
+describe('openGap', () => {
+  it('mueve una posición adelante todo lo que hay después', () => {
+    const slots = [{ id: 'a', position: 1 }, { id: 'b', position: 4 }, { id: 'c', position: 6 }];
+    expect(openGap(slots, 3)).toEqual([{ id: 'c', position: 7 }, { id: 'b', position: 5 }]);
+  });
+});

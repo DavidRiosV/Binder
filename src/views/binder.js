@@ -1,7 +1,7 @@
 import * as store from '../lib/store.js';
 import * as photos from '../lib/photos.js';
 import { langLabel } from '../lib/tcgdex.js';
-import { pageSize, slotsOnPage, moveSlot, spreads, spreadOfPage, PAGE_SIZES, pagesForLayout, closeGap } from '../lib/grid.js';
+import { pageSize, slotsOnPage, moveSlot, spreads, spreadOfPage, PAGE_SIZES, pagesForLayout, closeGap, openGap } from '../lib/grid.js';
 import { binderValue, formatEur } from '../lib/value.js';
 import { enrich } from '../lib/enrich.js';
 import { openCardSheet } from './cardSheet.js';
@@ -27,6 +27,7 @@ export async function binderView(root, id) {
   const wide = window.matchMedia('(min-width: 900px)');
   let view = 0; // índice de la vista (doble página en pantallas anchas, una página en móvil)
   let moving = null; // posición de la celda que se está moviendo
+  let activeEmpty = null; // hueco vacío con sus acciones abiertas
 
   const pageLabel = h('span', { class: 'page-label' });
   const pageValue = h('span', { class: 'page-value muted' });
@@ -52,8 +53,16 @@ export async function binderView(root, id) {
     if (document.querySelector('dialog[open]') || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (e.key === 'ArrowLeft') turn(-1);
     if (e.key === 'ArrowRight') turn(1);
+    if (e.key === 'Escape' && activeEmpty != null) { activeEmpty = null; paint(); }
   };
   document.addEventListener('keydown', onKey);
+  const onDocClick = (e) => {
+    if (!document.body.contains(album)) { document.removeEventListener('click', onDocClick); return; }
+    if (activeEmpty == null || e.target.closest?.('.pocket') || !e.target.isConnected) return;
+    activeEmpty = null;
+    paint();
+  };
+  document.addEventListener('click', onDocClick);
   const onResize = () => {
     if (!document.body.contains(album)) { wide.removeEventListener('change', onResize); return; }
     view = 0;
@@ -76,6 +85,7 @@ export async function binderView(root, id) {
   let flipping = false;
 
   function turn(d) {
+    activeEmpty = null;
     const nv = Math.min(views().length - 1, Math.max(0, view + d));
     if (nv === view || flipping) return;
     const before = leafSnapshots();
@@ -212,7 +222,10 @@ export async function binderView(root, id) {
       ondragleave: () => el.classList.remove('drop-target'),
       ondrop: (e) => { e.preventDefault(); el.classList.remove('drop-target'); doMove(Number(e.dataTransfer.getData('text/plain')), position); },
     });
-    if (!slot) el.append(look().emptyBacks ? cardBack() : h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'));
+    if (!slot && activeEmpty === position && moving == null) {
+      el.classList.add('is-active');
+      el.append(slotActions(position));
+    } else if (!slot) el.append(look().emptyBacks ? cardBack() : h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'));
     else if (slot.kind === 'card' && !slot.owned && look().missingBacks) el.append(cardBack(slot.card_name));
     else if (slot.kind === 'card') {
       const face = slotFace(slot);
@@ -255,7 +268,14 @@ export async function binderView(root, id) {
 
   function onCell(slot, position) {
     if (moving != null) { doMove(moving, position); return; }
-    if (!slot) return emptyMenu(position);
+    if (slot && activeEmpty != null) { activeEmpty = null; paint(); }
+    if (!slot) {
+      if (activeEmpty === position) return;
+      activeEmpty = position;
+      paint();
+      album.querySelector('.pocket.is-active .slot-act')?.focus();
+      return;
+    }
     if (slot.kind === 'card') {
       return openCardSheet(slot, {
         onChange: () => paint(),
@@ -266,13 +286,35 @@ export async function binderView(root, id) {
     return slotSheet(slot);
   }
 
-  function emptyMenu(position) {
+  // Acciones dentro del propio hueco vacío, como en un álbum de verdad
+  function slotActions(position) {
     const last = Math.max(-1, ...slots.map((x) => x.position));
-    modal(`Hueco ${(position % size) + 1} · página ${Math.floor(position / size) + 1}`, (close) => h('div', { class: 'modal-body menu slot-menu' },
-      h('button', { class: 'menu-item', onclick: () => { close(); pickCard(position); } }, h('strong', {}, '＋ Añadir carta'), h('span', {}, 'Búscala por nombre, expansión, rareza o artista')),
-      h('button', { class: 'menu-item', onclick: () => { close(); pickPhoto(position); } }, h('strong', {}, '📷 Subir una foto'), h('span', {}, 'Tu carta firmada, gradeada, un sobre…')),
-      h('button', { class: 'menu-item', onclick: () => { close(); pickLink(position); } }, h('strong', {}, '🔗 Imagen desde un enlace'), h('span', {}, 'Pega la dirección de una imagen de internet')),
-      position < last ? h('button', { class: 'menu-item', onclick: () => { close(); removeGap(position); } }, h('strong', {}, '− Quitar hueco'), h('span', {}, 'Las cartas de detrás se adelantan una posición')) : null));
+    const act = (icon, label, fn, cls = '') => h('button', {
+      type: 'button', class: `slot-act ${cls}`, title: label,
+      onclick: (e) => { e.stopPropagation(); activeEmpty = null; fn(); },
+    }, h('span', { class: 'slot-act-icon', 'aria-hidden': 'true' }, icon), h('span', { class: 'slot-act-label' }, label));
+    return h('div', { class: 'slot-actions', onclick: (e) => e.stopPropagation() },
+      act('＋', 'Añadir carta', () => pickCard(position)),
+      act('▣', 'Subir foto', () => pickPhoto(position)),
+      act('🔗', 'Imagen por enlace', () => pickLink(position)),
+      position < last ? act('−', 'Quitar hueco', () => removeGap(position)) : null,
+      h('button', {
+        type: 'button', class: 'slot-insert', title: 'Insertar un hueco aquí', 'aria-label': 'Insertar un hueco después de este',
+        onclick: (e) => { e.stopPropagation(); activeEmpty = null; insertGap(position); },
+      }, '+'));
+  }
+
+  async function insertGap(position) {
+    const changes = openGap(slots, position);
+    if (!changes.length) { paint(); return; }
+    const before = slots.map((x) => ({ ...x }));
+    for (const c of changes) slots.find((x) => x.id === c.id).position = c.position;
+    try {
+      const maxPos = Math.max(...slots.map((x) => x.position));
+      if (maxPos >= binder.pages * size) binder = await store.updateBinder(binder.id, { pages: Math.floor(maxPos / size) + 1 });
+      paint();
+      await store.moveSlots(changes);
+    } catch (err) { slots = before; paint(); toast(errorMessage(err), 'error'); }
   }
 
   async function removeGap(position) {
