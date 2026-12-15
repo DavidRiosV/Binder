@@ -11,6 +11,7 @@ import { latinName } from '../lib/latinName.js';
 const SORTS = {
   recent: { label: 'Obtenidas recientemente', fn: (a, b) => (b.acquired_at ?? '').localeCompare(a.acquired_at ?? '') },
   value: { label: 'Más valiosas', fn: (a, b) => (Number(b.price_eur) || 0) - (Number(a.price_eur) || 0) },
+  dex: { label: 'Número de Pokédex', fn: (a, b) => (a.dex_ids?.[0] ?? 99999) - (b.dex_ids?.[0] ?? 99999) || String(a.card_number).localeCompare(String(b.card_number), 'es', { numeric: true }) },
   name: { label: 'Nombre', fn: (a, b) => latinName(a.card_name).localeCompare(latinName(b.card_name), 'es') },
   set: { label: 'Expansión y número', fn: (a, b) => (a.set_name ?? '').localeCompare(b.set_name ?? '', 'es') || String(a.card_number).localeCompare(String(b.card_number), 'es', { numeric: true }) },
   year: { label: 'Año', fn: (a, b) => (b.year ?? 0) - (a.year ?? 0) },

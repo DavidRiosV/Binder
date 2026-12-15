@@ -15,6 +15,7 @@ const SORTS = {
   recent: { label: 'Añadidas recientemente', fn: (a, b) => b.position - a.position },
   priceDesc: { label: 'Más caras primero', fn: (a, b) => (price(b) ?? -1) - (price(a) ?? -1) },
   priceAsc: { label: 'Más baratas primero', fn: (a, b) => (price(a) ?? Infinity) - (price(b) ?? Infinity) },
+  dex: { label: 'Número de Pokédex', fn: (a, b) => (a.dex_ids?.[0] ?? 99999) - (b.dex_ids?.[0] ?? 99999) || String(a.card_number).localeCompare(String(b.card_number), 'es', { numeric: true }) },
   name: { label: 'Nombre', fn: (a, b) => latinName(a.card_name).localeCompare(latinName(b.card_name), 'es') },
   set: { label: 'Expansión y número', fn: (a, b) => (a.set_name ?? '').localeCompare(b.set_name ?? '', 'es') || String(a.card_number).localeCompare(String(b.card_number), 'es', { numeric: true }) },
 };
