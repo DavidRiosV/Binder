@@ -10,6 +10,7 @@ import { h, modal, toast, confirmDialog, errorMessage } from '../ui.js';
 import { go } from '../router.js';
 import { openCardPicker } from './cardPicker.js';
 import { slotFace } from './cardFace.js';
+import { icon } from './icons.js';
 
 export async function binderView(root, id) {
   root.append(h('p', { class: 'muted' }, 'Abriendo binder…'));
@@ -23,7 +24,10 @@ export async function binderView(root, id) {
   }
 
   let size = pageSize(binder);
-  const look = () => ({ dimMissing: true, emptyBacks: false, missingBacks: false, ...(binder.settings ?? {}) });
+  const look = () => ({ dimMissing: true, emptyBacks: false, missingBacks: false, colorIds: [], ...(binder.settings ?? {}) });
+  // Cartas que te faltan pero quieres ver en color (por carta, guardado en los ajustes del binder)
+  const inColor = (slot) => (look().colorIds ?? []).includes(slot.id);
+  const shown = (slot) => slot.owned || inColor(slot);
   const wide = window.matchMedia('(min-width: 900px)');
   let view = 0; // índice de la vista (doble página en pantallas anchas, una página en móvil)
   let moving = null; // posición de la celda que se está moviendo
@@ -210,7 +214,7 @@ export async function binderView(root, id) {
 
   function cell(slot, position) {
     const el = h('div', {
-      class: `pocket${slot ? ` has-${slot.kind}` : ' empty'}${slot?.kind === 'card' && !slot.owned ? (look().dimMissing ? ' missing' : ' missing-plain') : ''}${moving === position ? ' lifted' : ''}`,
+      class: `pocket${slot ? ` has-${slot.kind}` : ' empty'}${slot?.kind === 'card' && !shown(slot) ? (look().dimMissing ? ' missing' : ' missing-plain') : ''}${moving === position ? ' lifted' : ''}`,
       tabIndex: 0,
       role: 'button',
       'aria-label': slot ? describe(slot) : 'Hueco vacío',
@@ -228,12 +232,13 @@ export async function binderView(root, id) {
       if (moving == null) el.append(slotActions(position));
       if (activeEmpty === position && moving == null) el.classList.add('is-active');
     }
-    else if (slot.kind === 'card' && !slot.owned && look().missingBacks) el.append(cardBack(slot.card_name));
+    else if (slot.kind === 'card' && !shown(slot) && look().missingBacks) { el.append(cardBack(slot.card_name)); if (moving == null) el.append(cardTools(slot)); }
     else if (slot.kind === 'card') {
       const face = slotFace(slot);
       face.draggable = false;
       el.append(face);
       if (slot.card_lang && slot.card_lang !== 'en' && slot.card_lang !== 'es') el.append(h('span', { class: 'lang-tag' }, slot.card_lang.toUpperCase()));
+      if (moving == null) el.append(cardTools(slot));
     } else {
       const img = h('img', { alt: '', draggable: false });
       photos.url(slot.photo_path).then((u) => { img.src = u; }).catch(() => {});
@@ -241,6 +246,35 @@ export async function binderView(root, id) {
       if (slot.title) el.append(h('span', { class: 'photo-cap' }, slot.title));
     }
     return el;
+  }
+
+  // Barra que aparece al pasar el ratón por una carta: verla en color, marcarla como tuya, moverla
+  function cardTools(slot) {
+    const tool = (name, label, action, on = false) => h('button', {
+      type: 'button', class: `card-tool${on ? ' is-on' : ''}`, title: label, 'aria-label': label, draggable: false,
+      onclick: (e) => { e.stopPropagation(); action(); },
+      onkeydown: (e) => e.stopPropagation(),
+    }, icon(name));
+    return h('div', { class: 'card-tools' },
+      slot.owned ? null : tool(inColor(slot) ? 'eye' : 'eyeOff', inColor(slot) ? 'Se ve en color aunque te falte. Pulsa para verla en gris' : 'Verla en color aunque te falte', () => toggleColor(slot), inColor(slot)),
+      tool('check', slot.owned ? 'La tienes. Pulsa para marcar que te falta' : 'Marcar que la tienes', () => toggleOwned(slot), slot.owned),
+      tool('move', 'Mover de hueco', () => { moving = slot.position; paint(); }));
+  }
+
+  async function toggleColor(slot) {
+    const ids = new Set(look().colorIds ?? []);
+    if (ids.has(slot.id)) ids.delete(slot.id); else ids.add(slot.id);
+    await saveSettings({ colorIds: [...ids] });
+  }
+
+  async function toggleOwned(slot) {
+    const patch = { owned: !slot.owned };
+    if (!slot.owned && !slot.acquired_at) patch.acquired_at = new Date().toISOString().slice(0, 10);
+    try {
+      Object.assign(slot, await store.updateSlot(slot.id, patch));
+      paint();
+      toast(slot.owned ? `${slot.card_name}: la tienes.` : `${slot.card_name}: te falta.`);
+    } catch (err) { toast(errorMessage(err), 'error'); }
   }
 
   function cardBack(label) {
@@ -283,6 +317,9 @@ export async function binderView(root, id) {
         onChange: () => paint(),
         onMove: () => { moving = slot.position; paint(); },
         onRemove: () => removeSlot(slot),
+        binderName: binder.name,
+        inColor: inColor(slot),
+        onToggleColor: () => toggleColor(slot),
       });
     }
     return slotSheet(slot);
@@ -447,7 +484,8 @@ export async function binderView(root, id) {
     }, { wide: true });
   }
 
-  // --- Panel del binder: valor, progreso, distribución y aspecto ---
+  // --- Panel del binder: menú por grupos con filas que se despliegan en el sitio ---
+  const panelOpen = new Set();
   function openPanel() {
     const drawer = h('dialog', { class: 'drawer panel-drawer' });
     const close = () => { drawer.close(); drawer.remove(); };
@@ -459,35 +497,57 @@ export async function binderView(root, id) {
       const st = stats();
       const here = binderValue(slots.filter((x) => visiblePages().includes(Math.floor(x.position / size))));
       const lk = look();
+      const colorCount = slots.filter((x) => x.kind === 'card' && !x.owned && inColor(x)).length;
       const toggle = (key, label, hint) => h('label', { class: 'switch' },
         h('span', {}, h('strong', {}, label), hint ? h('small', {}, hint) : null),
         h('input', { type: 'checkbox', role: 'switch', checked: lk[key], onchange: (e) => saveSettings({ [key]: e.target.checked }).then(render) }));
+      // Una fila del menú: icono, nombre, valor a la derecha y flecha; al pulsarla se abre debajo su contenido
+      const row = (key, ico, label, value, content, action) => {
+        const open = panelOpen.has(key);
+        const head = h('button', {
+          type: 'button', class: 'prow', 'aria-expanded': content ? String(open) : null,
+          onclick: () => {
+            if (action) { action(); return; }
+            if (open) panelOpen.delete(key); else panelOpen.add(key);
+            render();
+          },
+        }, icon(ico), h('span', { class: 'prow-label' }, label), value != null ? h('span', { class: 'prow-value' }, value) : null, icon('chevron', 'prow-chev'));
+        return h('div', { class: `prow-wrap${open ? ' is-open' : ''}` }, head, open && content ? h('div', { class: 'prow-body' }, content) : null);
+      };
+      const group = (title, ...rows) => h('section', { class: 'pgroup' }, h('h3', { class: 'pgroup-title' }, title), ...rows);
+      const backsOn = [lk.emptyBacks, lk.missingBacks].filter(Boolean).length;
+
       body.replaceChildren(
-        h('section', {},
-          h('h3', {}, 'Valor del binder'),
-          h('p', { class: 'price-big' }, formatEur(v.owned)),
-          h('p', { class: 'muted' }, `Lo que tienes, con la tendencia de Cardmarket. Completo valdría ${formatEur(v.complete)}.`),
-          h('p', { class: 'muted' }, `${v.priced} de ${v.cards} cartas con precio.${v.priced < v.cards ? ' Las demás aún se están consultando o no tienen precio.' : ''}`),
-          h('div', { class: 'value-here' }, h('span', {}, 'Páginas abiertas'), h('strong', {}, `${formatEur(here.owned)} de ${formatEur(here.complete)}`))),
-        h('section', {},
-          h('h3', {}, 'Progreso'),
-          h('div', { class: 'progress-row' }, h('span', {}, `${st.owned} de ${st.total} cartas`), h('strong', {}, `${st.pct}%`)),
-          h('div', { class: 'bar' }, h('span', { style: { width: `${st.pct}%` } })),
-          h('div', { class: 'actions' },
-            h('button', { class: 'btn', onclick: () => markAll(true).then(render) }, 'Marcar todas como que las tengo'),
-            h('button', { class: 'btn btn-ghost', onclick: () => markAll(false).then(render) }, 'Marcar todas como que me faltan'))),
-        h('section', {},
-          h('h3', {}, 'Distribución'),
-          h('div', { class: 'layout-grid' }, PAGE_SIZES.map((ps) => h('button', {
-            class: 'chip', type: 'button', 'aria-pressed': String(ps.rows === binder.rows && ps.cols === binder.cols),
-            onclick: () => changeLayout(ps).then(render),
-          }, `${ps.cols}×${ps.rows}`))),
-          h('p', { class: 'muted' }, `${size} cartas por página · ${binder.pages} páginas`)),
-        h('section', {},
-          h('h3', {}, 'Aspecto'),
-          toggle('dimMissing', 'Cartas que faltan en blanco y negro'),
-          toggle('missingBacks', 'Cartas que faltan como reverso', 'Tapa la carta con un reverso y su nombre'),
-          toggle('emptyBacks', 'Huecos vacíos como reverso')),
+        group('Resumen',
+          row('value', 'coins', 'Valor del binder', formatEur(v.owned), [
+            h('p', { class: 'price-big' }, formatEur(v.owned)),
+            h('p', { class: 'muted' }, `Lo que tienes, con la tendencia de Cardmarket. Completo valdría ${formatEur(v.complete)}.`),
+            h('p', { class: 'muted' }, `${v.priced} de ${v.cards} cartas con precio.${v.priced < v.cards ? ' Las demás aún se están consultando o no tienen precio.' : ''}`),
+            h('div', { class: 'value-here' }, h('span', {}, 'Páginas abiertas'), h('strong', {}, `${formatEur(here.owned)} de ${formatEur(here.complete)}`))]),
+          row('progress', 'progress', 'Progreso', `${st.owned}/${st.total}`, [
+            h('div', { class: 'progress-row' }, h('span', {}, `${st.owned} de ${st.total} cartas`), h('strong', {}, `${st.pct}%`)),
+            h('div', { class: 'bar' }, h('span', { style: { width: `${st.pct}%` } })),
+            h('div', { class: 'actions' },
+              h('button', { class: 'btn btn-sm', onclick: () => markAll(true).then(render) }, 'Marcar todas como que las tengo'),
+              h('button', { class: 'btn btn-sm btn-ghost', onclick: () => markAll(false).then(render) }, 'Marcar todas como que me faltan'))])),
+        group('Diseño',
+          row('grid', 'grid', 'Tamaño de cuadrícula', `${binder.cols}×${binder.rows}`, [
+            h('div', { class: 'layout-grid' }, PAGE_SIZES.map((ps) => h('button', {
+              class: 'chip', type: 'button', 'aria-pressed': String(ps.rows === binder.rows && ps.cols === binder.cols),
+              onclick: () => changeLayout(ps).then(render),
+            }, `${ps.cols}×${ps.rows}`))),
+            h('p', { class: 'muted' }, `${size} cartas por página`)]),
+          row('backs', 'back', 'Reversos', backsOn ? `${backsOn} de 2` : 'No', [
+            toggle('emptyBacks', 'Huecos vacíos como reverso'),
+            toggle('missingBacks', 'Cartas que faltan como reverso', 'Tapa la carta con un reverso y su nombre')]),
+          row('visibility', 'eye', 'Visibilidad', lk.dimMissing ? (colorCount ? `${colorCount} en color` : 'En gris') : 'Todo en color', [
+            toggle('dimMissing', 'Cartas que faltan en blanco y negro'),
+            h('p', { class: 'muted' }, 'Pasa el ratón por una carta y pulsa el ojo para verla en color aunque te falte.'),
+            colorCount ? h('div', { class: 'actions' }, h('button', { class: 'btn btn-sm', onclick: () => saveSettings({ colorIds: [] }).then(render) }, `Volver a gris las ${colorCount}`)) : null])),
+        group('Organizar',
+          row('pages', 'book', 'Páginas', `${binder.pages} página${binder.pages === 1 ? '' : 's'}`, [
+            h('div', { class: 'actions' }, h('button', { class: 'btn btn-sm', onclick: () => addPage().then(render) }, 'Añadir página'))]),
+          row('settings', 'gear', 'Nombre y borrar binder', null, null, () => { close(); settings(); })),
       );
     };
     drawer.append(h('div', { class: 'drawer-inner' },

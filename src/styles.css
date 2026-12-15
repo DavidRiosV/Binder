@@ -409,9 +409,6 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .switch input:checked::after { transform: translateX(1.1rem); background: var(--ink); }
 
 /* Ficha de carta */
-.price-box { display: grid; gap: 0.2rem; padding: 0.9rem 1rem; background: var(--leather); border-radius: var(--radius-m); }
-.price-box a { font-weight: 700; font-size: 0.9rem; }
-.copy-form { gap: 0.75rem; padding-top: 0.5rem; border-top: 1px solid var(--leather-3); }
 .copy-form textarea, textarea {
   font: 400 1rem var(--font-body); color: var(--text); resize: vertical; min-height: 3.5rem;
   background: var(--leather); border: 1px solid var(--leather-3); border-radius: var(--radius-s); padding: 0.6em 0.75em;
@@ -541,43 +538,124 @@ body { background: var(--leather); }
 .pocket .card-fallback { border-radius: 5px; height: 100%; }
 .pocket.missing .card-fallback { filter: grayscale(1); opacity: .38; }
 
-/* Ficha de carta */
-.modal-card { width: min(900px, calc(100vw - 2rem)); overflow-x: hidden; }
-.sheet-body { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 1.75rem; align-items: start; }
+/* Ficha de carta: la carta sobre un "tapete" con el color de su tipo, datos como en una carta de juego */
+.modal-card { width: min(940px, calc(100vw - 2rem)); overflow-x: hidden; }
+.sheet-body { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); gap: 2rem; align-items: start; }
 .sheet-left { display: grid; gap: 1rem; position: sticky; top: 0; }
+.sheet-stage {
+  position: relative; padding: 1.4rem; border-radius: 18px; isolation: isolate;
+  background:
+    radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--type) 55%, transparent), transparent 70%),
+    radial-gradient(90% 60% at 50% 110%, color-mix(in srgb, var(--type) 35%, transparent), transparent 70%),
+    var(--leather);
+  border: 1px solid color-mix(in srgb, var(--type) 40%, var(--leather-3));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+}
+/* trama de puntos, como el reverso de un tapete de juego */
+.sheet-stage::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: -1; opacity: .18;
+  background-image: radial-gradient(rgba(255,255,255,.7) 1px, transparent 1.4px); background-size: 14px 14px;
+  mask-image: radial-gradient(circle at 50% 40%, #000, transparent 75%);
+}
 .sheet-card {
   --rx: 0deg; --ry: 0deg; --gx: 50%; --gy: 50%;
-  position: relative; border-radius: 14px; perspective: 900px;
+  position: relative; border-radius: 4.5% / 3.2%; perspective: 900px;
   transform: rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .25s ease-out;
-  filter: drop-shadow(0 24px 30px rgba(0,0,0,.55));
+  filter: drop-shadow(0 22px 26px rgba(0,0,0,.55));
 }
-.sheet-card > .card-img { display: block; width: 100%; border-radius: 4.5% / 3.2%; }
+.sheet-card > .card-img { display: block; width: 100%; aspect-ratio: 63 / 88; object-fit: contain; border-radius: 4.5% / 3.2%; }
 .sheet-card > .card-fallback { width: 100%; aspect-ratio: 63 / 88; }
+/* brillo holográfico que sigue al ratón */
 .sheet-card::after {
-  content: ''; position: absolute; inset: 0; border-radius: 4.5% / 3.2%; pointer-events: none; mix-blend-mode: soft-light;
-  background: radial-gradient(circle at var(--gx) var(--gy), rgba(255,255,255,.6), transparent 45%);
+  content: ''; position: absolute; inset: 0; border-radius: 4.5% / 3.2%; pointer-events: none; mix-blend-mode: color-dodge;
+  background:
+    radial-gradient(circle at var(--gx) var(--gy), rgba(255,255,255,.55), transparent 40%),
+    linear-gradient(115deg, transparent 20%, rgba(255,0,170,.25) 35%, rgba(0,220,255,.25) 50%, rgba(255,230,0,.25) 65%, transparent 80%);
+  background-size: 100% 100%, 250% 250%; background-position: 0 0, var(--gx) var(--gy);
   opacity: 0; transition: opacity .2s;
 }
-.sheet-card:hover::after { opacity: 1; }
+.sheet-card:hover::after { opacity: .7; }
 :root[data-motion='off'] .sheet-card { transform: none; }
+
+.price-box {
+  display: grid; gap: 0.15rem; padding: 0.9rem 1.1rem; border-radius: 14px;
+  background: linear-gradient(160deg, var(--leather-2), var(--leather)); border: 1px solid var(--leather-3);
+}
+.price-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.price-label { font-size: 0.75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.price-box .price-big { font: 800 2.2rem/1.1 var(--font-display); color: var(--marigold); letter-spacing: -0.02em; }
+.price-link { font-weight: 700; font-size: 0.85rem; text-decoration: none; color: var(--muted); }
+.price-link:hover { color: var(--marigold); }
+.gain { font: 800 0.75rem var(--font-body); padding: 0.2em 0.55em; border-radius: 99px; white-space: nowrap; }
+.gain.up { background: rgba(95,208,104,.15); color: #5fd068; }
+.gain.down { background: rgba(224,103,93,.15); color: var(--danger); }
+
 .sheet-right { display: grid; gap: 1rem; min-width: 0; }
 .sheet-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.tag, .status-pill { font: 700 0.8rem var(--font-body); padding: 0.3em 0.75em; border-radius: 99px; background: var(--leather); border: 1px solid var(--leather-3); }
+.tag, .status-pill { font: 700 0.8rem var(--font-body); padding: 0.3em 0.8em; border-radius: 99px; background: var(--leather); border: 1px solid var(--leather-3); }
 .status-pill { color: var(--muted); }
 .status-pill.is-owned { background: var(--marigold); border-color: var(--marigold); color: var(--accent-ink, var(--ink)); }
-.sheet-set { margin: 0; font: 700 1.1rem var(--font-display); }
-.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
-.fact { display: grid; gap: 0.1rem; padding: 0.6rem 0.8rem; border-radius: var(--radius-s); background: var(--leather); min-width: 0; }
-.fact span { font-size: 0.75rem; color: var(--muted); }
-.fact strong { overflow-wrap: anywhere; }
+.sheet-setline {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  padding-bottom: 0.9rem; border-bottom: 1px solid var(--leather-3);
+}
+.sheet-set { margin: 0; font: 800 1.25rem/1.2 var(--font-display); overflow-wrap: anywhere; }
+.sheet-num {
+  flex: none; font: 800 0.85rem var(--font-display); padding: 0.3em 0.7em; border-radius: 6px;
+  background: var(--text); color: var(--ink); letter-spacing: .02em;
+}
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+.fact {
+  display: flex; align-items: center; gap: 0.7rem; padding: 0.7rem 0.85rem; border-radius: 12px; min-width: 0;
+  background: var(--leather); border: 1px solid var(--leather-3);
+}
+.fact-icon {
+  flex: none; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%;
+  background: var(--leather-2); color: var(--muted); font-size: 1rem;
+}
+.fact-text { display: grid; gap: 0.05rem; min-width: 0; }
+.fact-text span { font-size: 0.7rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.fact-text strong { overflow-wrap: anywhere; line-height: 1.25; }
+.rarity-mark { font-size: 0.95rem; letter-spacing: -0.15em; }
+.rarity-mark.rare { color: var(--text); }
+.rarity-mark.holo { background: linear-gradient(135deg, #ff7ad9, #7ae0ff, #ffe76a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.rarity-mark.gold { color: #f2c94c; text-shadow: 0 0 8px rgba(242,201,76,.6); }
+.energies { display: flex; }
+.energy {
+  width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 2px solid rgba(255,255,255,.85);
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--e) 40%, #fff), var(--e) 60%);
+  box-shadow: 0 1px 3px rgba(0,0,0,.5);
+}
+.energy + .energy { margin-left: -0.45rem; }
+
+.copy-form {
+  display: grid; gap: 0.85rem; padding: 1rem 1.1rem; border-radius: 14px;
+  background: var(--leather); border: 1px solid var(--leather-3);
+}
+.copy-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.copy-head h3 { font-size: 1.05rem; }
+.btn-sm { padding: 0.4em 1em; font-size: 0.85rem; }
+.copy-field { display: grid; gap: 0.4rem; }
+.copy-label { font-weight: 700; font-size: 0.95rem; }
+.cond-row { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.cond {
+  flex: 1 0 2.8rem; padding: 0.45em 0; border-radius: 8px; cursor: pointer;
+  font: 800 0.8rem var(--font-display); letter-spacing: .04em;
+  background: var(--leather-2); color: var(--muted); border: 1px solid var(--leather-3);
+  transition: background .15s, color .15s, border-color .15s;
+}
+.cond:hover { color: var(--text); border-color: var(--muted); }
+.cond[aria-checked='true'] { background: var(--marigold); border-color: var(--marigold); color: var(--accent-ink, var(--ink)); }
 .sheet-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .sheet-actions .btn { flex: 1 1 auto; }
+.sheet-actions .btn-ghost { color: var(--muted); border: 1px dashed var(--leather-3); }
+.sheet-actions .btn-ghost:hover { color: var(--danger); border-color: var(--danger); }
 .form input, .form select { width: 100%; min-width: 0; }
-.price-box .price-big { font-size: 2rem; }
 @media (max-width: 720px) {
   .sheet-body { grid-template-columns: 1fr; }
-  .sheet-left { position: static; max-width: 300px; margin: 0 auto; width: 100%; }
+  .sheet-left { position: static; max-width: 320px; margin: 0 auto; width: 100%; }
 }
+@media (max-width: 420px) { .facts { grid-template-columns: 1fr; } }
 
 /* Acciones dentro de un hueco vacío */
 .pocket { container-type: inline-size; }
@@ -755,3 +833,55 @@ body { background: var(--leather); }
   .turn-zone { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Tamaño fijo de las cartas en todas las rejillas.
+   Las imágenes de respaldo (Limitless) son mucho más grandes que las de TCGdex; sin esto, su tamaño natural
+   ensanchaba la columna de la ficha y las cartas se salían de su casilla y se pisaban. */
+.card-img { max-width: 100%; min-width: 0; }
+.tile, .coll-card { grid-template-columns: minmax(0, 1fr); }
+.tile-img, .coll-img { min-width: 0; overflow: hidden; }
+.tile-img > .card-img, .tile-img > .card-fallback,
+.coll-img > .card-img, .coll-img > .card-fallback { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.coll-img { position: relative; }
+.pocket { min-width: 0; min-height: 0; }
+.pocket > img, .pocket > .card-fallback { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pocket > .card-img { object-fit: contain; }
+.result img, .tray-item img, .backdrop-col img, .add-to-img { max-width: 100%; }
+
+/* Panel del binder: grupos con filas desplegables */
+.panel-body { gap: 1.1rem; }
+.panel-body .pgroup { display: grid; gap: 0.1rem; padding: 0; border: 0; }
+.pgroup-title { font: 700 0.78rem var(--font-body); color: var(--muted); letter-spacing: .02em; margin: 0 0 0.3rem; }
+.prow {
+  display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.6rem 0.5rem; margin: 0 -0.5rem; width: calc(100% + 1rem);
+  background: none; border: 0; border-radius: 8px; color: var(--text); font: 600 0.98rem var(--font-body); text-align: left; cursor: pointer;
+}
+.prow:hover { background: var(--leather-2); }
+.prow .ico { display: grid; color: var(--text); opacity: .9; }
+.prow-label { flex: 1; min-width: 0; }
+.prow-value { color: var(--muted); font-size: 0.88rem; font-weight: 600; white-space: nowrap; }
+.prow-chev { color: var(--muted); transition: transform .2s; }
+.prow[aria-expanded='true'] .prow-chev { transform: rotate(90deg); }
+.prow-body {
+  display: grid; gap: 0.6rem; margin: 0.15rem 0 0.6rem 0.55rem; padding: 0.35rem 0 0.35rem 1.15rem;
+  border-left: 2px solid var(--leather-3); animation: pop .15s ease-out;
+}
+.prow-body .switch { padding: 0.2rem 0; }
+.prow-body p { font-size: 0.88rem; }
+
+/* Herramientas de una carta del binder (al pasar el ratón) */
+.card-tools {
+  position: absolute; top: 5px; left: 5px; z-index: 3; display: none; flex-direction: column; gap: 3px;
+  padding: 3px; border-radius: 9px; background: rgba(15,18,28,.82); backdrop-filter: blur(4px);
+}
+.card-tool {
+  display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px;
+  background: none; color: #fff; cursor: pointer;
+}
+.card-tool .ico svg { width: 16px; height: 16px; }
+.card-tool:hover { background: rgba(255,255,255,.15); }
+.card-tool.is-on { color: var(--marigold); }
+@media (hover: hover) {
+  .sheet:not(.is-moving) .pocket:hover > .card-tools, .pocket:focus-within > .card-tools { display: flex; }
+}
+@container (max-width: 80px) { .card-tool { width: 22px; height: 22px; } .card-tool .ico svg { width: 13px; height: 13px; } }
