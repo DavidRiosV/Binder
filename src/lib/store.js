@@ -7,10 +7,14 @@ function check({ data, error }) {
   return data;
 }
 
+// Las cartas que tienes sin ponerlas en ningún binder viven en un binder oculto («Sin binder»).
+export const isLoose = (b) => b?.settings?.loose === true;
+const today = () => new Date().toISOString().slice(0, 10);
+
 export async function listBinders() {
   const binders = check(await supabase.from('binders').select('*').order('created_at', { ascending: false }));
   const slots = check(await supabase.from('slots').select('binder_id, kind, owned, price_eur'));
-  return binders.map((b) => {
+  return binders.filter((b) => !isLoose(b)).map((b) => {
     const mine = slots.filter((s) => s.binder_id === b.id && s.kind === 'card');
     const value = mine.reduce((sum, s) => sum + (s.owned && s.price_eur != null ? Number(s.price_eur) : 0), 0);
     return { ...b, total: mine.length, owned: mine.filter((s) => s.owned).length, value };
@@ -61,7 +65,7 @@ export async function deleteSlot(id) {
 
 /** Todas las cartas que tienes, en todos tus binders (la Colección). */
 export async function listOwned() {
-  return check(await supabase.from('slots').select('*, binders(name)').eq('kind', 'card').eq('owned', true).order('acquired_at', { ascending: false, nullsFirst: false }));
+  return check(await supabase.from('slots').select('*, binders(id, name, settings)').eq('kind', 'card').eq('owned', true).order('acquired_at', { ascending: false, nullsFirst: false }));
 }
 
 /** Identificadores de las cartas que tienes, para marcar «la tienes» en buscador y Pokédex. */
@@ -80,7 +84,31 @@ export async function setOwnedForBinder(binderId, owned) {
 }
 
 export async function listBindersBasic() {
-  return check(await supabase.from('binders').select('id, name, rows, cols, pages, cover_color').order('created_at', { ascending: false }));
+  const list = check(await supabase.from('binders').select('id, name, rows, cols, pages, cover_color, settings').order('created_at', { ascending: false }));
+  return list.filter((b) => !isLoose(b));
+}
+
+/** El binder oculto donde van las cartas de tu colección que no están en ningún binder (se crea la primera vez). */
+export async function looseBinder() {
+  const found = check(await supabase.from('binders').select('*').eq('settings->>loose', 'true').limit(1));
+  if (found.length) return found[0];
+  return createBinder({ name: 'Sin binder', kind: 'free', rows: 3, cols: 3, pages: 1, settings: { loose: true } });
+}
+
+/** Añade cartas a tu colección sin ponerlas en ningún binder. */
+export async function addCardsToCollection(rows) {
+  const b = await looseBinder();
+  return addCardsToBinder(b, rows.map((r) => ({ ...r, owned: true, acquired_at: r.acquired_at ?? today() })));
+}
+
+/** Pasa una carta (por ejemplo, una que solo estaba en tu colección) al primer hueco libre de otro binder. */
+export async function moveCardToBinder(slot, binder) {
+  const used = new Set(check(await supabase.from('slots').select('position').eq('binder_id', binder.id)).map((r) => r.position));
+  let position = 0;
+  while (used.has(position)) position++;
+  const size = binder.rows * binder.cols;
+  if (position >= binder.pages * size) await updateBinder(binder.id, { pages: Math.floor(position / size) + 1 });
+  return updateSlot(slot.id, { binder_id: binder.id, position });
 }
 
 /** Pone varias cartas en los primeros huecos libres (desde `start`), añadiendo páginas si hace falta. */

@@ -2,6 +2,7 @@
 import * as store from '../lib/store.js';
 import { imageUrl } from '../lib/tcgdex.js';
 import { h, modal, toast, errorMessage } from '../ui.js';
+import { latinName } from '../lib/latinName.js';
 
 export function cardRow(card, owned = true) {
   return {
@@ -14,7 +15,7 @@ export function cardRow(card, owned = true) {
 export async function addToBinder(card) {
   let binders;
   try { binders = await store.listBindersBasic(); } catch (err) { toast(errorMessage(err), 'error'); return false; }
-  return modal(`Añadir ${card.name}`, (close) => {
+  return modal(`Añadir ${latinName(card.name)}`, (close) => {
     let owned = true;
     const src = imageUrl(card.image, 'low');
     const ownedToggle = h('label', { class: 'check' },
@@ -23,6 +24,17 @@ export async function addToBinder(card) {
       src ? h('img', { class: 'add-to-img', src, alt: '' }) : null,
       h('div', { class: 'form' },
         ownedToggle,
+        h('button', {
+          class: 'menu-item binder-pick collection-pick',
+          onclick: async (e) => {
+            e.currentTarget.disabled = true;
+            try {
+              await store.addCardsToCollection([cardRow(card, true)]);
+              toast(`${latinName(card.name)} añadida a tu colección.`);
+              close(true);
+            } catch (err) { toast(errorMessage(err), 'error'); e.currentTarget.disabled = false; }
+          },
+        }, h('strong', {}, 'Solo a mi colección'), h('span', {}, 'Sin ponerla en ningún binder')),
         binders.length
           ? h('div', { class: 'menu' }, binders.map((b) => h('button', {
             class: 'menu-item binder-pick', style: { '--cover': b.cover_color },
@@ -30,28 +42,38 @@ export async function addToBinder(card) {
               e.currentTarget.disabled = true;
               try {
                 await store.addCardToBinder(b, cardRow(card, owned));
-                toast(`${card.name} añadida a ${b.name}.`);
+                toast(`${latinName(card.name)} añadida a ${b.name}.`);
                 close(true);
               } catch (err) { toast(errorMessage(err), 'error'); e.currentTarget.disabled = false; }
             },
           }, h('strong', {}, b.name), h('span', {}, `${b.cols}×${b.rows} · ${b.pages} páginas`))))
-          : h('p', { class: 'muted' }, 'Aún no tienes binders. Crea uno en Mis binders.')));
+          : h('p', { class: 'muted' }, 'Aún no tienes binders. Puedes crear uno en Binders.')));
   });
 }
 
 /** Elegir binder para varias cartas a la vez (desde Buscar o la Pokédex). Lanza error si algo falla. */
 export async function addManyToBinder(cards, owned = true) {
   const binders = await store.listBindersBasic();
-  if (!binders.length) throw new Error('Aún no tienes binders. Crea uno en Binders y vuelve aquí.');
   const n = cards.length;
-  const done = await modal(n === 1 ? `¿Dónde pongo ${cards[0].name}?` : `¿Dónde pongo estas ${n} cartas?`, (close) => h('div', { class: 'modal-body menu' },
+  const done = await modal(n === 1 ? `¿Dónde pongo ${latinName(cards[0].name)}?` : `¿Dónde pongo estas ${n} cartas?`, (close) => h('div', { class: 'modal-body menu' },
+    h('button', {
+      class: 'menu-item binder-pick collection-pick',
+      onclick: async (e) => {
+        e.currentTarget.disabled = true;
+        try {
+          await store.addCardsToCollection(cards.map((c) => cardRow(c, true)));
+          toast(n === 1 ? `${latinName(cards[0].name)} añadida a tu colección.` : `${n} cartas añadidas a tu colección.`);
+          close(true);
+        } catch (err) { toast(errorMessage(err), 'error'); e.currentTarget.disabled = false; }
+      },
+    }, h('strong', {}, 'Solo a mi colección'), h('span', {}, 'Sin ponerlas en ningún binder')),
     binders.map((b) => h('button', {
       class: 'menu-item binder-pick', style: { '--cover': b.cover_color },
       onclick: async (e) => {
         e.currentTarget.disabled = true;
         try {
           await store.addCardsToBinder(b, cards.map((c) => cardRow(c, owned)));
-          toast(n === 1 ? `${cards[0].name} añadida a ${b.name}.` : `${n} cartas añadidas a ${b.name}.`);
+          toast(n === 1 ? `${latinName(cards[0].name)} añadida a ${b.name}.` : `${n} cartas añadidas a ${b.name}.`);
           close(true);
         } catch (err) { toast(errorMessage(err), 'error'); e.currentTarget.disabled = false; }
       },

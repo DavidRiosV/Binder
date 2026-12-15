@@ -12,6 +12,7 @@ import { openCardPicker } from './cardPicker.js';
 import { slotFace } from './cardFace.js';
 import { icon } from './icons.js';
 import { latinName } from '../lib/latinName.js';
+import { coverPicker, applyCover } from './cover.js';
 
 export async function binderView(root, id) {
   root.append(h('p', { class: 'muted' }, 'Abriendo binder…'));
@@ -43,15 +44,19 @@ export async function binderView(root, id) {
     h('button', { class: 'btn btn-ghost', onclick: () => { moving = null; paint(); } }, 'Cancelar'));
   const album = h('div', { class: 'album', style: { '--cols': binder.cols, '--rows': binder.rows, '--cover': binder.cover_color } });
 
-  root.replaceChildren(
+  // Pestaña «Ajustes» pegada al borde derecho: abre el panel acoplado a la derecha del álbum
+  const settingsTab = h('button', { class: 'settings-tab', type: 'button', 'aria-expanded': 'false', onclick: () => togglePanel() },
+    icon('gear'), h('span', {}, 'Ajustes'));
+  const view_ = h('div', { class: 'binder-view' },
     h('a', { class: 'back', href: '#/' }, '‹ Mis binders'),
     banner,
     h('div', { class: 'album-stage' },
       h('button', { class: 'turn-zone turn-prev', 'aria-hidden': 'true', tabIndex: -1, onclick: () => turn(-1) }),
       album,
       h('button', { class: 'turn-zone turn-next', 'aria-hidden': 'true', tabIndex: -1, onclick: () => turn(1) })),
-    h('div', { class: 'pager' }, prev, h('div', { class: 'pager-info' }, pageLabel, pageValue), next,
-      h('button', { class: 'btn btn-ghost', onclick: () => openPanel() }, 'Panel')));
+    h('div', { class: 'pager' }, prev, h('div', { class: 'pager-info' }, pageLabel, pageValue), next),
+    settingsTab);
+  root.replaceChildren(view_);
 
   const onKey = (e) => {
     if (!document.body.contains(album)) { document.removeEventListener('keydown', onKey); return; }
@@ -168,7 +173,7 @@ export async function binderView(root, id) {
 
   function coverLeaf() {
     const st = stats();
-    return h('section', { class: 'leaf cover-leaf', 'aria-label': 'Portada' },
+    const leaf = h('section', { class: 'leaf cover-leaf', 'aria-label': 'Portada' },
       h('div', { class: 'cover-main' },
         h('h1', {}, binder.name),
         binder.kind === 'set' ? h('p', { class: 'cover-set' }, `${binder.set_name} · ${langLabel(binder.lang)}`) : null,
@@ -182,9 +187,10 @@ export async function binderView(root, id) {
           h('span', {}, `${st.pct}% completado`))),
       h('div', { class: 'cover-actions' },
         h('button', { class: 'btn btn-primary', onclick: addCards }, 'Añadir cartas'),
-        h('button', { class: 'btn', onclick: openPanel }, 'Panel'),
         h('button', { class: 'btn', onclick: addPage }, 'Añadir página'),
-        h('button', { class: 'btn btn-ghost', onclick: settings }, 'Ajustes')));
+        h('button', { class: 'btn btn-ghost', onclick: () => togglePanel(true) }, 'Ajustes')));
+    applyCover(leaf, binder);
+    return leaf;
   }
 
   function pageLeaf(p) {
@@ -314,13 +320,18 @@ export async function binderView(root, id) {
       return;
     }
     if (slot.kind === 'card') {
+      // Se puede pasar por todas las cartas del binder, en orden
+      const list = slots.filter((x) => x.kind === 'card').sort((a, b) => a.position - b.position);
       return openCardSheet(slot, {
+        list,
         onChange: () => paint(),
-        onMove: () => { moving = slot.position; paint(); },
-        onRemove: () => removeSlot(slot),
         binderName: binder.name,
-        inColor: inColor(slot),
-        onToggleColor: () => toggleColor(slot),
+        optionsFor: (s) => ({
+          onMove: () => { moving = s.position; paint(); },
+          onRemove: () => removeSlot(s),
+          inColor: inColor(s),
+          onToggleColor: () => toggleColor(s),
+        }),
       });
     }
     return slotSheet(slot);
@@ -426,6 +437,10 @@ export async function binderView(root, id) {
     openCardPicker({
       title: `Añadir cartas a ${binder.name}`,
       currentPageOption: true,
+      onAddCollection: async (cards) => {
+        await store.addCardsToCollection(cards.map((c) => baseCardRow(c, true)));
+        toast(cards.length === 1 ? `${latinName(cards[0].name)} añadida a tu colección (sin binder).` : `${cards.length} cartas añadidas a tu colección (sin binder).`);
+      },
       onAdd: async (cards, { owned, currentPage }) => {
         const pages = visiblePages();
         const start = currentPage && pages.length ? pages[0] * size : 0;
@@ -436,7 +451,7 @@ export async function binderView(root, id) {
         const first = Math.min(...res.slots.map((x) => x.position));
         view = spreadOfPage(Math.floor(first / size), wide.matches);
         paint();
-        toast(cards.length === 1 ? `${cards[0].name} añadida en la página ${Math.floor(first / size) + 1}.` : `${cards.length} cartas añadidas desde la página ${Math.floor(first / size) + 1}.`);
+        toast(cards.length === 1 ? `${latinName(cards[0].name)} añadida en la página ${Math.floor(first / size) + 1}.` : `${cards.length} cartas añadidas desde la página ${Math.floor(first / size) + 1}.`);
       },
     });
   }
@@ -487,11 +502,18 @@ export async function binderView(root, id) {
 
   // --- Panel del binder: menú por grupos con filas que se despliegan en el sitio ---
   const panelOpen = new Set();
-  function openPanel() {
-    const drawer = h('dialog', { class: 'drawer panel-drawer' });
-    const close = () => { drawer.close(); drawer.remove(); };
-    drawer.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
-    drawer.addEventListener('click', (e) => { if (e.target === drawer) close(); });
+  let panelEl = null;
+  function togglePanel(force) {
+    const open = force ?? !panelEl;
+    if (!open) {
+      panelEl?.remove();
+      panelEl = null;
+      view_.classList.remove('panel-open');
+      settingsTab.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    if (panelEl) return;
+    const close = () => togglePanel(false);
     const body = h('div', { class: 'panel-body' });
     const render = () => {
       const v = binderValue(slots);
@@ -547,16 +569,64 @@ export async function binderView(root, id) {
             colorCount ? h('div', { class: 'actions' }, h('button', { class: 'btn btn-sm', onclick: () => saveSettings({ colorIds: [] }).then(render) }, `Volver a gris las ${colorCount}`)) : null])),
         group('Organizar',
           row('pages', 'book', 'Páginas', `${binder.pages} página${binder.pages === 1 ? '' : 's'}`, [
-            h('div', { class: 'actions' }, h('button', { class: 'btn btn-sm', onclick: () => addPage().then(render) }, 'Añadir página'))]),
-          row('settings', 'gear', 'Nombre y borrar binder', null, null, () => { close(); settings(); })),
+            h('div', { class: 'actions' }, h('button', { class: 'btn btn-sm', onclick: () => addPage().then(render) }, 'Añadir página'))])),
+        group('Binder',
+          row('name', 'pencil', 'Nombre', binder.name, [nameForm()]),
+          row('cover', 'image', 'Portada', binder.settings?.cover ? (binder.settings.cover.kind === 'card' ? 'Carta' : 'Imagen') : 'Color', [coverForm()]),
+          row('delete', 'trash', 'Borrar binder', null, null, () => deleteBinder())),
       );
+      title.textContent = binder.name;
     };
-    drawer.append(h('div', { class: 'drawer-inner' },
-      h('header', { class: 'modal-head' }, h('h2', {}, binder.name), h('button', { class: 'icon-btn', 'aria-label': 'Cerrar', onclick: close }, '✕')),
-      body));
+    const nameForm = () => {
+      const name = h('input', { value: binder.name, maxLength: 80, required: true });
+      return h('form', {
+        class: 'form panel-form',
+        onsubmit: async (e) => {
+          e.preventDefault();
+          try {
+            binder = await store.updateBinder(binder.id, { name: name.value.trim() });
+            panelOpen.delete('name');
+            paint();
+            render();
+          } catch (err) { toast(errorMessage(err), 'error'); }
+        },
+      }, name, h('button', { class: 'btn btn-primary btn-sm', type: 'submit' }, 'Guardar nombre'));
+    };
+    const coverForm = () => {
+      const sel = coverPicker({ color: binder.cover_color, cover: binder.settings?.cover });
+      const save = h('button', { class: 'btn btn-primary btn-sm', type: 'button' }, 'Guardar portada');
+      save.addEventListener('click', async () => {
+        save.disabled = true;
+        try {
+          const { cover_color, cover } = await sel.value();
+          binder = await store.updateBinder(binder.id, { cover_color, settings: { ...look(), cover } });
+          album.style.setProperty('--cover', cover_color);
+          panelOpen.delete('cover');
+          paint();
+          render();
+          toast('Portada guardada.');
+        } catch (err) { toast(errorMessage(err), 'error'); save.disabled = false; }
+      });
+      return h('div', { class: 'panel-form' }, sel.el, save);
+    };
+    const title = h('h2', {}, binder.name);
+    panelEl = h('aside', { class: 'side-panel', 'aria-label': 'Ajustes del binder' },
+      h('header', { class: 'side-panel-head' }, title, h('button', { class: 'icon-btn', 'aria-label': 'Cerrar ajustes', onclick: close }, '✕')),
+      body);
     render();
-    document.body.append(drawer);
-    drawer.showModal();
+    view_.append(panelEl);
+    view_.classList.add('panel-open');
+    settingsTab.setAttribute('aria-expanded', 'true');
+  }
+
+  async function deleteBinder() {
+    if (!(await confirmDialog(`Se borrará «${binder.name}» con todas sus celdas. No se puede deshacer.`, 'Borrar binder'))) return;
+    try {
+      for (const s of slots.filter((x) => x.kind === 'photo')) await photos.remove(s.photo_path);
+      await store.deleteBinder(binder.id);
+      toast('Binder borrado.');
+      go('/');
+    } catch (err) { toast(errorMessage(err), 'error'); }
   }
 
   async function saveSettings(patch) {
@@ -610,39 +680,6 @@ export async function binderView(root, id) {
       view = spreadOfPage(binder.pages - 1, wide.matches);
       paint();
     } catch (err) { toast(errorMessage(err), 'error'); }
-  }
-
-  function settings() {
-    modal('Ajustes del binder', (close) => {
-      const name = h('input', { value: binder.name, maxLength: 80, required: true });
-      return h('form', {
-        class: 'modal-body form',
-        onsubmit: async (e) => {
-          e.preventDefault();
-          try {
-            binder = await store.updateBinder(binder.id, { name: name.value.trim() });
-            paint();
-            close();
-          } catch (err) { toast(errorMessage(err), 'error'); }
-        },
-      },
-      h('label', {}, 'Nombre', name),
-      h('div', { class: 'actions' }, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Guardar')),
-      h('hr'),
-      h('button', {
-        class: 'btn btn-danger', type: 'button',
-        onclick: async () => {
-          if (!(await confirmDialog(`Se borrará «${binder.name}» con todas sus celdas. No se puede deshacer.`, 'Borrar binder'))) return;
-          try {
-            for (const s of slots.filter((x) => x.kind === 'photo')) await photos.remove(s.photo_path);
-            await store.deleteBinder(binder.id);
-            close();
-            toast('Binder borrado.');
-            go('/');
-          } catch (err) { toast(errorMessage(err), 'error'); }
-        },
-      }, 'Borrar binder'));
-    });
   }
 
   paint();

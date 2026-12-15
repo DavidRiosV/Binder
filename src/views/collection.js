@@ -1,10 +1,10 @@
-// Colección: todas las cartas que tienes, en todos tus binders.
+// Colección: todas las cartas que tienes, en tus binders o sueltas (sin binder).
 import * as store from '../lib/store.js';
 import { langLabel, LANGS } from '../lib/tcgdex.js';
 import { slotFace } from './cardFace.js';
 import { binderValue, formatEur } from '../lib/value.js';
 import { enrich } from '../lib/enrich.js';
-import { h, errorMessage } from '../ui.js';
+import { h, modal, toast, confirmDialog, errorMessage } from '../ui.js';
 import { openCardSheet } from './cardSheet.js';
 import { latinName } from '../lib/latinName.js';
 
@@ -66,13 +66,19 @@ export async function collectionView(root) {
     if (!cards.length) {
       grid.replaceChildren(h('div', { class: 'shelf-empty' },
         h('p', {}, 'Tu colección está vacía.'),
-        h('p', { class: 'muted' }, 'Cuando marques una carta como «La tengo» en un binder, aparecerá aquí.')));
+        h('p', { class: 'muted' }, 'Añade cartas desde Cartas con «A mi colección», o marca «La tengo» en un binder.')));
       return;
     }
     grid.replaceChildren(...shown.map((c) => {
       return h('button', {
         class: 'coll-card', type: 'button',
-        onclick: () => openCardSheet(c, { binderName: c.binders?.name, onChange: () => { if (!c.owned) cards = cards.filter((x) => x !== c); paint(); } }),
+        onclick: () => openCardSheet(c, {
+          list: shown,
+          onChange: (s) => { if (!s.owned) cards = cards.filter((x) => x !== s); paint(); },
+          optionsFor: (s) => (store.isLoose(s.binders)
+            ? { binderName: 'Sin binder', onRemoveFromCollection: () => removeLoose(s), onPutInBinder: () => putInBinder(s) }
+            : { binderName: s.binders?.name }),
+        }),
       },
       h('div', { class: 'coll-img' }, slotFace(c)),
       h('span', { class: 'coll-name', title: c.card_name }, latinName(c.card_name)),
@@ -81,6 +87,35 @@ export async function collectionView(root) {
     }));
     if (!shown.length) grid.replaceChildren(h('p', { class: 'muted' }, 'Ninguna carta coincide con los filtros.'));
   };
+
+  async function removeLoose(c) {
+    if (!(await confirmDialog(`Se quitará ${latinName(c.card_name)} de tu colección.`, 'Quitar'))) return;
+    try {
+      await store.deleteSlot(c.id);
+      cards = cards.filter((x) => x !== c);
+      paint();
+    } catch (err) { toast(errorMessage(err), 'error'); }
+  }
+
+  async function putInBinder(c) {
+    let binders;
+    try { binders = await store.listBindersBasic(); } catch (err) { toast(errorMessage(err), 'error'); return; }
+    if (!binders.length) { toast('Aún no tienes binders. Crea uno en Binders.'); return; }
+    modal(`¿En qué binder pongo ${latinName(c.card_name)}?`, (close) => h('div', { class: 'modal-body menu' },
+      binders.map((b) => h('button', {
+        class: 'menu-item binder-pick', style: { '--cover': b.cover_color },
+        onclick: async (e) => {
+          e.currentTarget.disabled = true;
+          try {
+            const moved = await store.moveCardToBinder(c, b);
+            Object.assign(c, moved, { binders: { id: b.id, name: b.name, settings: b.settings } });
+            toast(`${latinName(c.card_name)} puesta en ${b.name}.`);
+            close();
+            paint();
+          } catch (err) { toast(errorMessage(err), 'error'); e.currentTarget.disabled = false; }
+        },
+      }, h('strong', {}, b.name), h('span', {}, `${b.cols}×${b.rows} · ${b.pages} páginas`)))));
+  }
 
   for (const el of [text, lang, setSel, rarSel, sort]) el.addEventListener('input', paint);
   fillOptions();

@@ -4,8 +4,8 @@ import { PAGE_SIZES, pagesNeeded } from '../lib/grid.js';
 import { h, modal, toast, errorMessage } from '../ui.js';
 import { go } from '../router.js';
 import { formatEur } from '../lib/value.js';
+import { coverPicker, applyCover } from './cover.js';
 
-const COVERS = ['#e4572e', '#2e86ab', '#3d9970', '#8e5bd6', '#f2b630', '#c8463c', '#1d2a44', '#d65b9a'];
 
 export async function bindersView(root) {
   const grid = h('div', { class: 'shelf' }, h('p', { class: 'muted' }, 'Cargando tus binders…'));
@@ -34,20 +34,22 @@ export async function bindersView(root) {
   grid.replaceChildren(...binders.map((b) => {
     const pct = b.total ? Math.round((b.owned / b.total) * 100) : 0;
     return h('a', { class: 'binder-card', href: `#/b/${b.id}` },
-      h('div', { class: 'cover', style: { '--cover': b.cover_color } },
+      withCover(h('div', { class: 'cover' },
         h('span', { class: 'cover-title' }, b.name),
-        b.kind === 'set' && b.set_name ? h('span', { class: 'cover-sub' }, b.set_name) : null),
+        b.kind === 'set' && b.set_name ? h('span', { class: 'cover-sub' }, b.set_name) : null), b),
       h('div', { class: 'binder-meta' },
         h('span', { class: 'meta-row' }, h('span', {}, `${b.owned}/${b.total} cartas`), b.value ? h('span', {}, formatEur(b.value)) : null),
         h('div', { class: 'bar', 'aria-label': `${pct}% completado` }, h('span', { style: { width: `${pct}%` } }))));
   }));
 }
 
+function withCover(el, b) { applyCover(el, b); return el; }
+
 function newBinder() {
   return modal('Nuevo binder', (close) => {
     let kind = 'free';
     let size = PAGE_SIZES[1];
-    let color = COVERS[0];
+    const coverSel = coverPicker();
     let chosenSet = null;
 
     const name = h('input', { required: true, maxLength: 80, placeholder: 'Ej. Mis favoritas' });
@@ -113,14 +115,6 @@ function newBinder() {
       },
     }, `${s.cols}×${s.rows}`)));
 
-    const colorPicker = h('div', { class: 'chips' }, COVERS.map((c) => h('button', {
-      type: 'button', class: 'swatch', style: { background: c }, 'aria-label': `Color ${c}`, 'aria-pressed': String(c === color),
-      onclick: (e) => {
-        color = c;
-        colorPicker.querySelectorAll('.swatch').forEach((b) => b.setAttribute('aria-pressed', 'false'));
-        e.currentTarget.setAttribute('aria-pressed', 'true');
-      },
-    })));
 
     return h('form', {
       class: 'modal-body form',
@@ -130,7 +124,8 @@ function newBinder() {
         submit.disabled = true;
         submit.textContent = 'Creando…';
         try {
-          const id = await createBinder({ kind, name: name.value.trim(), size, color, pages: Number(pages.value) || 10, lang: lang.value, set: chosenSet });
+          const { cover_color: color, cover } = await coverSel.value();
+          const id = await createBinder({ kind, name: name.value.trim(), size, color, cover, pages: Number(pages.value) || 10, lang: lang.value, set: chosenSet });
           close(id);
           go(`/b/${id}`);
         } catch (err) {
@@ -145,7 +140,7 @@ function newBinder() {
     h('label', {}, 'Nombre', name),
     h('fieldset', {}, h('legend', {}, 'Bolsillos por página'), sizePicker),
     h('label', {}, 'Páginas', pages, h('span', { class: 'hint' }, 'En un master set se añaden las que hagan falta.')),
-    h('fieldset', {}, h('legend', {}, 'Color de la portada'), colorPicker),
+    h('fieldset', {}, h('legend', {}, 'Portada'), coverSel.el),
     msg,
     h('div', { class: 'actions' },
       h('button', { class: 'btn', type: 'button', onclick: () => close() }, 'Cancelar'),
@@ -153,15 +148,16 @@ function newBinder() {
   }, { wide: true });
 }
 
-async function createBinder({ kind, name, size, color, pages, lang, set }) {
+async function createBinder({ kind, name, size, color, cover, pages, lang, set }) {
+  const settings = cover ? { cover } : {};
   if (kind === 'free') {
-    const b = await store.createBinder({ name, kind, rows: size.rows, cols: size.cols, pages, cover_color: color });
+    const b = await store.createBinder({ name, kind, rows: size.rows, cols: size.cols, pages, cover_color: color, settings });
     return b.id;
   }
   const full = await getSet(lang, set.id);
   const cards = full.cards ?? [];
   const b = await store.createBinder({
-    name, kind, lang, set_id: set.id, set_name: full.name, cover_color: color,
+    name, kind, lang, set_id: set.id, set_name: full.name, cover_color: color, settings,
     rows: size.rows, cols: size.cols, pages: pagesNeeded(cards.length, size.rows, size.cols, 1),
   });
   await store.bulkInsertSlots(cards.map((c, i) => ({
