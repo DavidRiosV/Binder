@@ -102,3 +102,21 @@ describe('openGap', () => {
     expect(openGap(slots, 3)).toEqual([{ id: 'c', position: 7 }, { id: 'b', position: 5 }]);
   });
 });
+
+import { movePage, deletePage } from '../src/lib/grid.js';
+
+describe('movePage y deletePage', () => {
+  const size = 4;
+  const slots = [{ id: 'a', position: 0 }, { id: 'b', position: 5 }, { id: 'c', position: 9 }, { id: 'd', position: 13 }];
+  it('mueve una página hacia delante y las de en medio retroceden', () => {
+    expect(movePage(slots, 0, 2, size)).toEqual([{ id: 'a', position: 8 }, { id: 'b', position: 1 }, { id: 'c', position: 5 }]);
+  });
+  it('mueve una página hacia atrás', () => {
+    expect(movePage(slots, 3, 1, size)).toEqual([{ id: 'b', position: 9 }, { id: 'c', position: 13 }, { id: 'd', position: 5 }]);
+  });
+  it('borra una página y corre las siguientes', () => {
+    const r = deletePage(slots, 1, size);
+    expect(r.removed.map((s) => s.id)).toEqual(['b']);
+    expect(r.changes).toEqual([{ id: 'c', position: 5 }, { id: 'd', position: 9 }]);
+  });
+});

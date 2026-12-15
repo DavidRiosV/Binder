@@ -86,3 +86,32 @@ export function openGap(slots, position) {
     .sort((a, b) => b.position - a.position)
     .map((s) => ({ id: s.id, position: s.position + 1 }));
 }
+
+/** Mover la página `from` a la posición `to` (las demás se corren). Devuelve los cambios de posición. */
+export function movePage(slots, from, to, size) {
+  if (from === to) return [];
+  const pageOf = (p) => {
+    if (p === from) return to;
+    if (from < to && p > from && p <= to) return p - 1;
+    if (from > to && p >= to && p < from) return p + 1;
+    return p;
+  };
+  return slots
+    .map((s) => {
+      const p = Math.floor(s.position / size);
+      const np = pageOf(p);
+      return np === p ? null : { id: s.id, position: np * size + (s.position % size) };
+    })
+    .filter(Boolean);
+}
+
+/** Borrar la página `page`: devuelve las celdas que se quitan y los cambios de las de detrás (retroceden una página). */
+export function deletePage(slots, page, size) {
+  const start = page * size;
+  const end = start + size;
+  const removed = slots.filter((s) => s.position >= start && s.position < end);
+  const changes = slots.filter((s) => s.position >= end)
+    .sort((a, b) => a.position - b.position)
+    .map((s) => ({ id: s.id, position: s.position - size }));
+  return { removed, changes };
+}

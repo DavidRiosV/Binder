@@ -1,7 +1,7 @@
 import * as store from '../lib/store.js';
 import * as photos from '../lib/photos.js';
 import { langLabel } from '../lib/tcgdex.js';
-import { pageSize, slotsOnPage, moveSlot, spreads, spreadOfPage, PAGE_SIZES, pagesForLayout, openGap } from '../lib/grid.js';
+import { pageSize, slotsOnPage, moveSlot, spreads, spreadOfPage, PAGE_SIZES, pagesForLayout, openGap, movePage, deletePage } from '../lib/grid.js';
 import { binderValue, formatEur } from '../lib/value.js';
 import { enrich } from '../lib/enrich.js';
 import { openCardSheet } from './cardSheet.js';
@@ -216,7 +216,49 @@ export async function binderView(root, id) {
     const cells = slotsOnPage(slots, p, size);
     return h('section', { class: `leaf sheet${moving != null ? ' is-moving' : ''}`, 'aria-label': `Página ${p + 1}` },
       h('div', { class: 'pockets' }, cells.map((slot, i) => cell(slot, p * size + i))),
+      moving == null ? pageTools(p) : null,
       h('span', { class: 'folio' }, String(p + 1)));
+  }
+
+  // Mover la página entera o borrarla (abajo, al pasar el ratón por la página)
+  function pageTools(p) {
+    const btn = (ico, label, fn, cls = '', disabled = false) => h('button', {
+      type: 'button', class: `page-tool ${cls}`.trim(), title: label, 'aria-label': label, disabled,
+      onclick: (e) => { e.stopPropagation(); fn(); },
+    }, icon(ico));
+    return h('div', { class: 'page-tools' },
+      btn('chevronLeft', 'Mover la página hacia atrás', () => shiftPage(p, p - 1), '', p === 0),
+      btn('chevron', 'Mover la página hacia delante', () => shiftPage(p, p + 1), '', p >= binder.pages - 1),
+      btn('trash', 'Borrar la página', () => removePage(p), 'is-danger'));
+  }
+
+  async function shiftPage(from, to) {
+    const changes = movePage(slots, from, to, size);
+    const before = slots.map((x) => ({ ...x }));
+    for (const c of changes) slots.find((x) => x.id === c.id).position = c.position;
+    view = spreadOfPage(to, wide.matches);
+    paint();
+    try { await store.moveSlots(changes); toast(`Página ${from + 1} movida a la posición ${to + 1}.`); }
+    catch (err) { slots = before; paint(); toast(errorMessage(err), 'error'); }
+  }
+
+  async function removePage(p) {
+    const { removed, changes } = deletePage(slots, p, size);
+    const n = removed.filter((x) => x.kind === 'card').length;
+    const text = removed.length
+      ? `Se borrará la página ${p + 1} con ${removed.length === 1 ? 'su celda' : `sus ${removed.length} celdas`}${n ? ` (${n} carta${n === 1 ? '' : 's'})` : ''}. No se puede deshacer.`
+      : `Se borrará la página ${p + 1}, que está vacía.`;
+    if (!(await confirmDialog(text, 'Borrar página'))) return;
+    try {
+      await store.deleteSlots(removed.map((x) => x.id));
+      for (const x of removed) if (x.kind === 'photo') await photos.remove(x.photo_path).catch(() => {});
+      slots = slots.filter((x) => !removed.includes(x));
+      for (const c of changes) slots.find((x) => x.id === c.id).position = c.position;
+      await store.moveSlots(changes);
+      binder = await store.updateBinder(binder.id, { pages: Math.max(1, binder.pages - 1) });
+      paint();
+      toast(`Página ${p + 1} borrada.`);
+    } catch (err) { toast(errorMessage(err), 'error'); }
   }
 
   function paint() {

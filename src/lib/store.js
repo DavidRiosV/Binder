@@ -59,6 +59,10 @@ export async function moveSlots(changes) {
   if (changes.length) check(await supabase.rpc('move_slots', { changes }));
 }
 
+export async function deleteSlots(ids) {
+  if (ids.length) check(await supabase.from('slots').delete().in('id', ids));
+}
+
 export async function deleteSlot(id) {
   check(await supabase.from('slots').delete().eq('id', id));
 }
