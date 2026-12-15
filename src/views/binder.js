@@ -60,7 +60,6 @@ export async function binderView(root, id) {
       h('button', { class: 'turn-zone turn-prev', 'aria-hidden': 'true', tabIndex: -1, onclick: () => turn(-1) }),
       album,
       h('button', { class: 'turn-zone turn-next', 'aria-hidden': 'true', tabIndex: -1, onclick: () => turn(1) })),
-    h('div', { class: 'pager' }, prev, h('div', { class: 'pager-info' }, pageLabel, pageValue), next),
   );
   root.replaceChildren(view_);
   // La pestaña y el panel van en <body> para quedar pegados al borde de la ventana
@@ -305,6 +304,7 @@ export async function binderView(root, id) {
       face.draggable = false;
       el.append(face);
       if (slot.card_lang && slot.card_lang !== 'en' && slot.card_lang !== 'es') el.append(h('span', { class: 'lang-tag' }, slot.card_lang.toUpperCase()));
+      if (look().showPrices && slot.price_eur != null) el.append(h('span', { class: 'price-tag' }, formatEur(slot.price_eur)));
       if (moving == null) el.append(cardTools(slot));
     } else {
       const img = h('img', { alt: '', draggable: false });
@@ -576,7 +576,7 @@ export async function binderView(root, id) {
       const here = binderValue(slots.filter((x) => visiblePages().includes(Math.floor(x.position / size))));
       const lk = look();
       const colorCount = slots.filter((x) => x.kind === 'card' && !x.owned && inColor(x)).length;
-      const toggle = (key, label, hint) => h('label', { class: 'switch' },
+      const toggle = (key, label, hint) => h('label', { class: 'switch prow-switch' },
         h('span', {}, h('strong', {}, label), hint ? h('small', {}, hint) : null),
         h('input', { type: 'checkbox', role: 'switch', checked: lk[key], onchange: (e) => saveSettings({ [key]: e.target.checked }).then(render) }));
       // Una fila del menú: icono, nombre, valor a la derecha y flecha; al pulsarla se abre debajo su contenido
@@ -626,9 +626,17 @@ export async function binderView(root, id) {
           row('visibility', 'eye', 'Visibilidad', lk.dimMissing ? (colorCount ? `${colorCount} en color` : 'En gris') : 'Todo en color', [
             toggle('dimMissing', 'Cartas que faltan en blanco y negro'),
             h('p', { class: 'muted' }, 'Pasa el ratón por una carta y pulsa el ojo para verla en color aunque te falte.'),
-            colorCount ? h('div', { class: 'actions' }, h('button', { class: 'btn btn-sm', onclick: () => saveSettings({ colorIds: [] }).then(render) }, `Volver a gris las ${colorCount}`)) : null])),
+            colorCount ? h('div', { class: 'actions' }, h('button', { class: 'btn btn-sm', onclick: () => saveSettings({ colorIds: [] }).then(render) }, `Volver a gris las ${colorCount}`)) : null]),
+          row('prices', 'tag', 'Precios de las cartas', lk.showPrices ? 'Sí' : 'No', [
+            toggle('showPrices', 'Mostrar el precio en cada carta', 'Tendencia de Cardmarket, abajo a la izquierda')])),
         group('Organizar',
+          row('sort', 'sort', 'Ordenar cartas', lk.sortedBy ? SORT_KEYS[lk.sortedBy]?.label : 'A mano', [
+            h('div', { class: 'sort-list' }, Object.entries(SORT_KEYS).map(([k, v]) => h('button', {
+              type: 'button', class: 'sort-opt', onclick: () => sortBinder(k).then(render),
+            }, v.label, icon('chevron')))),
+            h('p', { class: 'muted' }, 'Coloca las cartas en ese orden desde la primera página. Después puedes seguir moviéndolas a mano.')]),
           row('pages', 'book', 'Páginas', `${binder.pages} página${binder.pages === 1 ? '' : 's'}`, [
+            h('p', { class: 'muted' }, 'Pasa el ratón por una página para moverla o borrarla con los botones de abajo.'),
             h('div', { class: 'actions' }, h('button', { class: 'btn btn-sm', onclick: () => addPage().then(render) }, 'Añadir página'))])),
         group('Binder',
           row('name', 'pencil', 'Nombre', binder.name, [nameForm()]),
@@ -670,9 +678,22 @@ export async function binderView(root, id) {
       return h('div', { class: 'panel-form' }, sel.el, save);
     };
     const title = h('h2', {}, binder.name);
+    const undoBtn = h('button', { class: 'panel-undo', type: 'button', title: 'Deshacer el último cambio', 'aria-label': 'Deshacer el último cambio', onclick: () => undo().then(render) }, icon('undo'));
+    const footNote = h('span', {});
+    onUndoChange = () => {
+      undoBtn.disabled = !undoStack.length;
+      footNote.textContent = undoStack.length ? `Guardado · puedes deshacer «${undoStack.at(-1).label}»` : 'Todo guardado en la nube';
+    };
+    onUndoChange();
     panelEl = h('aside', { class: 'side-panel', 'aria-label': 'Ajustes del binder' },
-      h('header', { class: 'side-panel-head' }, title, h('button', { class: 'icon-btn', 'aria-label': 'Cerrar ajustes', onclick: close }, '✕')),
-      body);
+      h('header', { class: 'side-panel-head' }, title,
+        h('div', { class: 'side-panel-actions' },
+          h('button', { class: 'panel-icon', type: 'button', title: 'Plegar todo', 'aria-label': 'Plegar todo', onclick: () => { panelOpen.clear(); render(); } }, icon('collapse')),
+          h('button', { class: 'panel-icon', type: 'button', title: 'Cerrar', 'aria-label': 'Cerrar ajustes', onclick: close }, icon('close')))),
+      h('div', { class: 'side-panel-scroll' }, body),
+      h('footer', { class: 'side-panel-foot' },
+        h('div', { class: 'panel-status' }, icon('cloud'), footNote),
+        undoBtn));
     render();
     document.body.append(panelEl);
     document.body.classList.add('binder-panel-open');
@@ -689,9 +710,26 @@ export async function binderView(root, id) {
     } catch (err) { toast(errorMessage(err), 'error'); }
   }
 
-  async function saveSettings(patch) {
+  // Deshacer: los cambios del panel se guardan al momento; se puede volver atrás el último
+  const undoStack = [];
+  let onUndoChange = () => {};
+  function pushUndo(label, fn) {
+    undoStack.push({ label, fn });
+    if (undoStack.length > 20) undoStack.shift();
+    onUndoChange();
+  }
+  async function undo() {
+    const last = undoStack.pop();
+    onUndoChange();
+    if (!last) return;
+    try { await last.fn(); paint(); toast(`Deshecho: ${last.label}.`); } catch (err) { toast(errorMessage(err), 'error'); }
+  }
+
+  async function saveSettings(patch, { record = true } = {}) {
     try {
+      const prev = { ...(binder.settings ?? {}) };
       binder = await store.updateBinder(binder.id, { settings: { ...look(), ...patch } });
+      if (record) pushUndo('cambio de ajustes', async () => { binder = await store.updateBinder(binder.id, { settings: prev }); });
       paint();
     } catch (err) { toast(errorMessage(err), 'error'); }
   }
@@ -711,13 +749,47 @@ export async function binderView(root, id) {
   async function changeLayout({ rows, cols }) {
     if (rows === binder.rows && cols === binder.cols) return;
     try {
-      binder = await store.updateBinder(binder.id, { rows, cols, pages: pagesForLayout(slots, binder, rows, cols) });
-      size = pageSize(binder);
-      album.style.setProperty('--rows', rows);
-      album.style.setProperty('--cols', cols);
-      view = 0;
-      paint();
+      const prev = { rows: binder.rows, cols: binder.cols };
+      await applyLayout({ rows, cols });
+      pushUndo('tamaño de cuadrícula', () => applyLayout(prev));
     } catch (err) { toast(errorMessage(err), 'error'); }
+  }
+
+  async function applyLayout({ rows, cols }) {
+    binder = await store.updateBinder(binder.id, { rows, cols, pages: pagesForLayout(slots, binder, rows, cols) });
+    size = pageSize(binder);
+    album.style.setProperty('--rows', rows);
+    album.style.setProperty('--cols', cols);
+    view = 0;
+    paint();
+  }
+
+  // Ordenar las cartas del binder de una vez (las fotos van al final); se quitan los huecos
+  const SORT_KEYS = {
+    number: { label: 'Expansión y número', fn: (a, b) => (a.set_name ?? '').localeCompare(b.set_name ?? '', 'es') || String(a.card_number).localeCompare(String(b.card_number), 'es', { numeric: true }) },
+    dex: { label: 'Número de Pokédex', fn: (a, b) => ((a.dex_ids?.[0] ?? 9999) - (b.dex_ids?.[0] ?? 9999)) || latinName(a.card_name).localeCompare(latinName(b.card_name), 'es') },
+    name: { label: 'Nombre', fn: (a, b) => latinName(a.card_name).localeCompare(latinName(b.card_name), 'es') },
+    price: { label: 'Precio (de más a menos)', fn: (a, b) => (Number(b.price_eur) || 0) - (Number(a.price_eur) || 0) },
+    owned: { label: 'Las que tengo primero', fn: (a, b) => Number(b.owned) - Number(a.owned) || a.position - b.position },
+  };
+  async function sortBinder(key) {
+    const sk = SORT_KEYS[key];
+    if (!(await confirmDialog(`Se ordenarán todas las cartas por «${sk.label}» desde la primera página, sin huecos. Podrás deshacerlo.`, 'Ordenar'))) return;
+    const cards = slots.filter((x) => x.kind === 'card').sort(sk.fn);
+    const rest = slots.filter((x) => x.kind !== 'card').sort((a, b) => a.position - b.position);
+    const before = slots.map((x) => ({ id: x.id, position: x.position }));
+    const changes = [...cards, ...rest].map((x, i) => ({ id: x.id, position: i })).filter((c) => slots.find((x) => x.id === c.id).position !== c.position);
+    await applyPositions(changes);
+    pushUndo('ordenar cartas', () => applyPositions(before.filter((b) => slots.find((x) => x.id === b.id)?.position !== b.position)));
+    binder = await store.updateBinder(binder.id, { settings: { ...look(), sortedBy: key } });
+    view = 1;
+    paint();
+    toast(`Cartas ordenadas por ${sk.label.toLowerCase()}.`);
+  }
+  async function applyPositions(changes) {
+    for (const c of changes) slots.find((x) => x.id === c.id).position = c.position;
+    await store.moveSlots(changes);
+    paint();
   }
 
   function visiblePages() {
