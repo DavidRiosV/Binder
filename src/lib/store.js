@@ -13,11 +13,14 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export async function listBinders() {
   const binders = check(await supabase.from('binders').select('*').order('created_at', { ascending: false }));
-  const slots = check(await supabase.from('slots').select('binder_id, kind, owned, price_eur'));
+  const slots = check(await supabase.from('slots').select('binder_id, kind, owned, price_eur, updated_at'));
   return binders.filter((b) => !isLoose(b)).map((b) => {
-    const mine = slots.filter((s) => s.binder_id === b.id && s.kind === 'card');
+    const all = slots.filter((s) => s.binder_id === b.id);
+    const mine = all.filter((s) => s.kind === 'card');
     const value = mine.reduce((sum, s) => sum + (s.owned && s.price_eur != null ? Number(s.price_eur) : 0), 0);
-    return { ...b, total: mine.length, owned: mine.filter((s) => s.owned).length, value };
+    // Última modificación: la del binder o la de cualquiera de sus celdas, la más reciente.
+    const touched = all.reduce((t, s) => (s.updated_at > t ? s.updated_at : t), b.updated_at ?? b.created_at ?? '');
+    return { ...b, total: mine.length, owned: mine.filter((s) => s.owned).length, value, touched };
   });
 }
 

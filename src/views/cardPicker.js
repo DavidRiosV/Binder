@@ -54,7 +54,7 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
   ownedIndex().then((o) => { owned = o; paintGrid(); }).catch(() => {});
 
   // En una ventana (dialog) o dentro de una página (container)
-  const dlg = h(container ? 'div' : 'dialog', { class: `picker${container ? ' picker-inline' : ''}` });
+  const dlg = h(container ? 'div' : 'dialog', { class: `picker${container ? ' picker-inline' : ''}`, 'aria-label': title });
   const close = () => {
     if (container) { selected.clear(); paintGrid(); return; }
     dlg.close(); dlg.remove(); moreIo.disconnect(); io.disconnect();
@@ -124,14 +124,12 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
     tray);
 
   dlg.append(
-    h('header', { class: 'picker-head' },
-      h('div', {}, h('h2', {}, title), h('p', { class: 'muted' }, 'Busca por el nombre del Pokémon en cualquier idioma: «mimikyu» encuentra también sus cartas en japonés o chino.')),
-      container ? null : h('button', { class: 'icon-btn', 'aria-label': 'Cerrar', onclick: close }, '✕')),
     h('div', { class: 'picker-body' },
       side,
       h('main', { class: 'picker-main' },
         h('div', { class: 'picker-top' }, langTabs,
-          h('form', { class: 'picker-search', onsubmit: (e) => { e.preventDefault(); run(1); } }, input, filtersToggle)),
+          h('form', { class: 'picker-search', onsubmit: (e) => { e.preventDefault(); run(1); } }, input, filtersToggle),
+          container ? null : h('button', { class: 'icon-btn picker-close', type: 'button', 'aria-label': 'Cerrar', onclick: close }, '✕')),
         h('div', { class: 'picker-scroll' }, status, grid, setGrid, sentinel))),
     footer);
 
@@ -241,14 +239,32 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
       };
       // Si no es un Pokémon, se busca por nombre de carta; si así no sale nada, por artista.
       let found = await searchCards({ langs: [lang], name: local ?? (mon ? undefined : q || undefined), page, perPage: PER_PAGE, filters, sort: apiSort });
+      let more = found.length === PER_PAGE;
+      // Coreano: TCGdex apenas tiene cartas coreanas, pero cada set coreano copia al japonés (mismo código y número).
+      // Se añaden las japonesas como impresiones coreanas, con su nombre coreano y la foto oficial coreana.
+      if (lang === 'ko' && (mon || !q) && !filters.setId && !filters.rarity && !filters.category) {
+        const jaName = mon ? await localPokemonName(mon.id, 'ja') : null;
+        const jaTypes = filters.type ? (await filterOptions('ja')).types ?? [] : [];
+        const ja = await searchCards({
+          langs: ['ja'], name: jaName ?? undefined, page, perPage: PER_PAGE, sort: apiSort,
+          filters: { dexId: jaName ? undefined : mon?.id, type: filters.type ? typeFilterValue(typeIdx, jaTypes) : undefined, illustrator: filters.illustrator },
+        }).catch(() => []);
+        const have = new Set(found.map((c) => c.id.toLowerCase()));
+        found = found.concat(ja.filter((c) => !have.has(c.id.toLowerCase())).map((c) => ({
+          ...c, lang: 'ko', mirror: 'ja', image: undefined,
+          name: jaName && local ? c.name.replace(jaName, local) : c.name,
+        })));
+        more = more || ja.length === PER_PAGE;
+      }
       let byArtist = false;
       if (!found.length && q && !mon && !filters.illustrator && p === 1) {
         found = await searchCards({ langs: [lang], page, perPage: PER_PAGE, filters: { ...filters, illustrator: q }, sort: apiSort });
         byArtist = found.length > 0;
+        more = found.length === PER_PAGE;
       }
       if (id !== runId) return;
       results = results.concat(found);
-      hasMore = found.length === PER_PAGE;
+      hasMore = more;
       const setName = sets.find((s) => s.id === setSel.value)?.name;
       status.textContent = results.length
         ? [

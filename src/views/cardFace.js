@@ -28,8 +28,8 @@ export function cardFace(info, { quality = 'low', lazy = true } = {}) {
     const src = queue.shift();
     if (!src) { if (info.id) resolved.set(key, null); img.replaceWith(fallback(info)); return; }
     img.src = src;
-    img.dataset.source = src === own ? 'tcgdex' : 'limitless';
-    if (src !== own && jpPrint) img.title = 'Imagen de la impresión japonesa (misma ilustración)';
+    img.dataset.source = src === own ? 'tcgdex' : src.includes('pokemoncard.co.kr') ? 'pokemoncard.co.kr' : 'limitless';
+    if (src !== own && jpPrint && src.includes('limitless')) img.title = 'Imagen de la impresión japonesa (misma ilustración)';
   };
   img.addEventListener('error', next);
   img.addEventListener('load', () => { if (info.id) resolved.set(key, img.src); });

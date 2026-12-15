@@ -141,7 +141,9 @@ describe('altImageUrls (imágenes de respaldo para cartas asiáticas)', () => {
   });
   it('chino tradicional y coreano usan la impresión japonesa del mismo set', () => {
     expect(altImageUrls('zh-tw', 'SV10-001')[0]).toBe(`${base}/SV10/SV10_001_R_JP_LG.png`);
-    expect(altImageUrls('ko', 'SV6-010')[0]).toBe(`${base}/SV6/SV6_010_R_JP_LG.png`);
+    // Coreano: primero la foto oficial coreana, luego la japonesa
+    expect(altImageUrls('ko', 'SV6-010')[0]).toMatch(/pokemoncard\.co\.kr.*\/SV\/SV6\/SV6_010\.webp$/);
+    expect(altImageUrls('ko', 'SV6-010')[1]).toBe(`${base}/SV6/SV6_010_R_JP_LG.png`);
   });
   it('nada para otros idiomas o ids raros', () => {
     expect(altImageUrls('zh-cn', 'CSV9C-001')).toEqual([]);
@@ -152,5 +154,18 @@ describe('altImageUrls (imágenes de respaldo para cartas asiáticas)', () => {
       'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/MEP/MEP_59_R_EN_LG.png',
     ]);
     expect(altImageUrls('ja', 'raro')).toEqual([]);
+  });
+});
+
+import { koreanImageUrls } from '../src/lib/tcgdex.js';
+describe('imágenes coreanas', () => {
+  it('construye la URL oficial a partir del código japonés', () => {
+    expect(koreanImageUrls('SV4a', 341)[0]).toMatch(/wmimages\/SV\/SV4a\/SV4a_341\.webp$/);
+    expect(koreanImageUrls('SV4a', 341)[1]).toMatch(/\/SV\/SV4A\/SV4A_341\.webp$/);
+    expect(koreanImageUrls('S11', 50)).toHaveLength(1);
+    expect(koreanImageUrls('S11', 50)[0]).toMatch(/\/S\/S11\/S11_050\.webp$/);
+    expect(koreanImageUrls('M4', 13)[0]).toMatch(/\/MEGA\/M4\/M4_013\.webp$/);
+    expect(koreanImageUrls('SM7b', 38)[1]).toMatch(/\/SM\/SM7B\/SM7B_038\.webp$/);
+    expect(koreanImageUrls('XY1', 1)).toEqual([]);
   });
 });

@@ -78,7 +78,15 @@ export async function getSet(lang, id) {
 }
 
 export async function getCard(lang, id) {
-  return getJson(`${API}/${lang}/cards/${encodeURIComponent(id)}`);
+  try {
+    return await getJson(`${API}/${lang}/cards/${encodeURIComponent(id)}`);
+  } catch (err) {
+    // Las cartas coreanas que no están en TCGdex se guardan con el código japonés (mismo set y número):
+    // sus datos salen de la impresión japonesa, pero sin su foto ni su precio de Cardmarket.
+    if (lang !== 'ko') throw err;
+    const ja = await getJson(`${API}/ja/cards/${encodeURIComponent(id)}`);
+    return { ...ja, image: undefined, pricing: undefined, mirror: 'ja' };
+  }
 }
 
 // --- Detalles de una carta (para guardarlos en la celda) ---
@@ -126,7 +134,7 @@ export function cardDetails(card, set) {
 /** Descarga la carta y su expansión y devuelve los detalles listos para guardar. */
 export async function fetchDetails(lang, id) {
   const card = await getCard(lang, id);
-  const set = card.set?.id ? await setInfo(lang, card.set.id) : null;
+  const set = card.set?.id ? await setInfo(card.mirror ?? lang, card.set.id) : null;
   return { ...cardDetails(card, set), card_image: card.image ?? null };
 }
 
@@ -246,7 +254,9 @@ export function altImageUrls(lang, cardId) {
   const nums = [...new Set([String(n).padStart(3, '0'), String(n)])];
   if (['ja', 'zh-tw', 'ko'].includes(lang)) {
     const set = m[1].replace(/-/g, '');
-    return nums.map((x) => `${LIMITLESS}/${set}/${set}_${x}_R_JP_LG.png`);
+    const jp = nums.map((x) => `${LIMITLESS}/${set}/${set}_${x}_R_JP_LG.png`);
+    const ko = lang === 'ko' ? koreanImageUrls(m[1], n) : [];
+    return [...ko, ...jp];
   }
   // Cartas internacionales sin foto en TCGdex (p. ej. promos MEP recientes): Limitless usa el mismo código en mayúsculas
   if (WESTERN.includes(lang)) {
@@ -255,4 +265,18 @@ export function altImageUrls(lang, cardId) {
     return langs.flatMap((l) => nums.map((x) => `${LIMITLESS_INTL}/${set}/${set}_${x}_R_${l}_LG.png`));
   }
   return [];
+}
+
+const KO_IMAGES = 'https://pokemoncard.co.kr/public-assets/home/data/cards.image_www/data/wmimages';
+
+/**
+ * Foto oficial coreana (pokemoncard.co.kr). Usa el mismo código de set que la japonesa:
+ * SV4a-341 → SV/SV4a/SV4a_341.webp, S11-50 → S/S11/S11_050, M4-13 → MEGA/M4/M4_013, SM6-14 → SM/SM6/SM6_014.
+ */
+export function koreanImageUrls(setId, number) {
+  const code = String(setId ?? '');
+  const series = /^SV/i.test(code) ? 'SV' : /^SM/i.test(code) ? 'SM' : /^S\d/i.test(code) ? 'S' : /^M\d/i.test(code) ? 'MEGA' : null;
+  if (!series || !Number.isFinite(number)) return [];
+  // Algunos sets coreanos van en mayúsculas (SM7b → SM7B)
+  return [...new Set([code, code.toUpperCase()])].map((set) => `${KO_IMAGES}/${series}/${set}/${set}_${String(number).padStart(3, '0')}.webp`);
 }
