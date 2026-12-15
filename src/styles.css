@@ -885,3 +885,4 @@ body { background: var(--leather); }
   .sheet:not(.is-moving) .pocket:hover > .card-tools, .pocket:focus-within > .card-tools { display: flex; }
 }
 @container (max-width: 80px) { .card-tool { width: 22px; height: 22px; } .card-tool .ico svg { width: 13px; height: 13px; } }
+.tag-orig { color: var(--muted); font-weight: 600; }

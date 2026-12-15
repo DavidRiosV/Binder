@@ -9,6 +9,7 @@ import { loadSpecies, findPokemon, displayName } from '../lib/pokedex.js';
 import { ownedIndex } from '../lib/store.js';
 import { formatEur } from '../lib/value.js';
 import { h, errorMessage } from '../ui.js';
+import { latinName } from '../lib/latinName.js';
 
 const PER_PAGE = 30;
 const LANG_KEY = 'binder:picker-lang';
@@ -273,7 +274,7 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
       h('div', { class: 'tile-img' },
         cardFace({ lang: c.lang, id: c.id, name: c.name, image: c.image, dexIds: d?.dexIds, types: d?.types, setName: d?.setName, number: c.localId, category: d?.category }),
         owned.cards.has(key) ? h('span', { class: 'have-tag' }, 'La tienes') : null),
-      h('div', { class: 'tile-row' }, h('strong', { class: 'tile-name', title: c.name }, c.name), price),
+      h('div', { class: 'tile-row' }, h('strong', { class: 'tile-name', title: c.name }, latinName(c.name)), price),
       meta, btn);
     if (!d) watch(el, c);
     return el;
@@ -327,10 +328,10 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
 
   function paintTray() {
     tray.replaceChildren(...[...selected.values()].map((c) => h('div', { class: 'tray-item' },
-      c.image ? h('img', { src: imageUrl(c.image, 'low'), alt: '' }) : h('div', { class: 'noimg' }, c.name),
-      h('span', {}, c.name),
+      c.image ? h('img', { src: imageUrl(c.image, 'low'), alt: '' }) : h('div', { class: 'noimg' }, latinName(c.name)),
+      h('span', {}, latinName(c.name)),
       h('button', {
-        class: 'icon-btn', type: 'button', 'aria-label': `Quitar ${c.name}`,
+        class: 'icon-btn', type: 'button', 'aria-label': `Quitar ${latinName(c.name)}`,
         onclick: () => { selected.delete(keyOf(c)); paintGrid(); },
       }, '✕'))));
   }

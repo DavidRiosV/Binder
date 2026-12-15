@@ -6,11 +6,12 @@ import { binderValue, formatEur } from '../lib/value.js';
 import { enrich } from '../lib/enrich.js';
 import { h, errorMessage } from '../ui.js';
 import { openCardSheet } from './cardSheet.js';
+import { latinName } from '../lib/latinName.js';
 
 const SORTS = {
   recent: { label: 'Obtenidas recientemente', fn: (a, b) => (b.acquired_at ?? '').localeCompare(a.acquired_at ?? '') },
   value: { label: 'Más valiosas', fn: (a, b) => (Number(b.price_eur) || 0) - (Number(a.price_eur) || 0) },
-  name: { label: 'Nombre', fn: (a, b) => a.card_name.localeCompare(b.card_name, 'es') },
+  name: { label: 'Nombre', fn: (a, b) => latinName(a.card_name).localeCompare(latinName(b.card_name), 'es') },
   set: { label: 'Expansión y número', fn: (a, b) => (a.set_name ?? '').localeCompare(b.set_name ?? '', 'es') || String(a.card_number).localeCompare(String(b.card_number), 'es', { numeric: true }) },
   year: { label: 'Año', fn: (a, b) => (b.year ?? 0) - (a.year ?? 0) },
 };
@@ -50,7 +51,7 @@ export async function collectionView(root) {
   const paint = () => {
     const q = text.value.trim().toLowerCase();
     const shown = cards
-      .filter((c) => (!q || `${c.card_name} ${c.set_name ?? ''} ${c.illustrator ?? ''}`.toLowerCase().includes(q))
+      .filter((c) => (!q || `${c.card_name} ${latinName(c.card_name)} ${c.set_name ?? ''} ${c.illustrator ?? ''}`.toLowerCase().includes(q))
         && (!lang.value || c.card_lang === lang.value)
         && (!setSel.value || c.set_name === setSel.value)
         && (!rarSel.value || c.rarity === rarSel.value))
@@ -74,7 +75,7 @@ export async function collectionView(root) {
         onclick: () => openCardSheet(c, { binderName: c.binders?.name, onChange: () => { if (!c.owned) cards = cards.filter((x) => x !== c); paint(); } }),
       },
       h('div', { class: 'coll-img' }, slotFace(c)),
-      h('span', { class: 'coll-name' }, c.card_name),
+      h('span', { class: 'coll-name', title: c.card_name }, latinName(c.card_name)),
       h('span', { class: 'coll-meta' }, [c.set_name, c.year, langLabel(c.card_lang)].filter(Boolean).join(' · ')),
       h('span', { class: 'coll-price' }, formatEur(c.price_eur)));
     }));

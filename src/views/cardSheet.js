@@ -4,6 +4,7 @@ import { langLabel, typeLabel, rarityLabel, typeColor } from '../lib/tcgdex.js';
 import { slotFace } from './cardFace.js';
 import { formatEur } from '../lib/value.js';
 import { h, modal, toast, errorMessage } from '../ui.js';
+import { latinName } from '../lib/latinName.js';
 
 const CONDITIONS = ['Mint', 'Near Mint', 'Excellent', 'Good', 'Light Played', 'Played', 'Poor', 'Gradeada'];
 // Abreviaturas de Cardmarket para los botones de estado
@@ -27,7 +28,8 @@ export function cardmarketUrl(name) {
 
 /** Abre la ficha. actions: { onChange(slot), onMove(), onRemove() } (todas opcionales). */
 export function openCardSheet(slot, { onChange, onMove, onRemove, binderName, inColor, onToggleColor } = {}) {
-  return modal(slot.card_name, (close) => {
+  const shownName = latinName(slot.card_name);
+  return modal(shownName, (close) => {
     const acquired = h('input', { type: 'date', value: slot.acquired_at ?? '' });
     // Estado: fila de botones tipo Cardmarket (MT, NM, EX…); se guarda el nombre completo
     const condition = { value: slot.condition ?? '' };
@@ -96,12 +98,13 @@ export function openCardSheet(slot, { onChange, onMove, onRemove, binderName, in
             gain == null ? null : h('span', { class: `gain ${gain >= 0 ? 'up' : 'down'}`, title: 'Precio actual menos lo que pagaste' },
               `${gain >= 0 ? '▲ +' : '▼ '}${formatEur(gain)}`)),
           slot.price_eur == null ? null : h('span', { class: 'price-big' }, formatEur(slot.price_eur)),
-          h('a', { class: 'price-link', href: cardmarketUrl(slot.card_name), target: '_blank', rel: 'noopener' }, 'Ver en Cardmarket ↗'))),
+          h('a', { class: 'price-link', href: cardmarketUrl(shownName), target: '_blank', rel: 'noopener' }, 'Ver en Cardmarket ↗'))),
       h('div', { class: 'sheet-right' },
         h('div', { class: 'sheet-tags' },
           h('span', { class: `status-pill ${slot.owned ? 'is-owned' : ''}` }, slot.owned ? '✓ La tienes' : 'Te falta'),
           h('span', { class: 'tag' }, langLabel(slot.card_lang)),
-          slot.year ? h('span', { class: 'tag' }, String(slot.year)) : null),
+          slot.year ? h('span', { class: 'tag' }, String(slot.year)) : null,
+          shownName !== slot.card_name ? h('span', { class: 'tag tag-orig', lang: slot.card_lang }, slot.card_name) : null),
         setLine,
         h('div', { class: 'facts' },
           fact('Rareza', rarityLabel(slot.rarity), rm ? h('span', { class: `rarity-mark ${rm.tier}` }, rm.mark) : null),

@@ -11,8 +11,10 @@ import { pokedexView } from './views/pokedex.js';
 import { applyTheme } from './lib/theme.js';
 import { mountBackdrop } from './views/backdrop.js';
 import { openCustomize } from './views/customize.js';
+import { loadNames } from './lib/latinName.js';
 
 applyTheme();
+const namesReady = loadNames();
 
 const root = document.getElementById('app');
 
@@ -95,6 +97,7 @@ async function boot() {
       root.replaceChildren();
       return loginView(root);
     }
+    await namesReady;
     await start(shell(user));
     if (backdrop && document.querySelector('.backdrop')?.dataset.mode === 'collection') backdrop.refresh();
   };

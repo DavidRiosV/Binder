@@ -1,6 +1,7 @@
 // Cara de una carta: la imagen oficial si existe; si no, una ficha con la ilustración del Pokémon.
 import { imageUrl, typeColor, altImageUrls } from '../lib/tcgdex.js';
 import { h } from '../ui.js';
+import { latinName } from '../lib/latinName.js';
 
 const ART = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork';
 
@@ -55,7 +56,7 @@ export function fallback({ name, dexIds, types, setName, number, category }) {
 export function slotFace(slot, opts) {
   return cardFace({
     lang: slot.card_lang, id: slot.card_id,
-    name: slot.card_name, image: slot.card_image, dexIds: slot.dex_ids, types: slot.types,
+    name: latinName(slot.card_name), image: slot.card_image, dexIds: slot.dex_ids, types: slot.types,
     setName: slot.set_name, number: slot.card_number, category: slot.category,
   }, opts);
 }

@@ -11,6 +11,7 @@ import { go } from '../router.js';
 import { openCardPicker } from './cardPicker.js';
 import { slotFace } from './cardFace.js';
 import { icon } from './icons.js';
+import { latinName } from '../lib/latinName.js';
 
 export async function binderView(root, id) {
   root.append(h('p', { class: 'muted' }, 'Abriendo binder…'));
@@ -232,7 +233,7 @@ export async function binderView(root, id) {
       if (moving == null) el.append(slotActions(position));
       if (activeEmpty === position && moving == null) el.classList.add('is-active');
     }
-    else if (slot.kind === 'card' && !shown(slot) && look().missingBacks) { el.append(cardBack(slot.card_name)); if (moving == null) el.append(cardTools(slot)); }
+    else if (slot.kind === 'card' && !shown(slot) && look().missingBacks) { el.append(cardBack(latinName(slot.card_name))); if (moving == null) el.append(cardTools(slot)); }
     else if (slot.kind === 'card') {
       const face = slotFace(slot);
       face.draggable = false;
@@ -273,7 +274,7 @@ export async function binderView(root, id) {
     try {
       Object.assign(slot, await store.updateSlot(slot.id, patch));
       paint();
-      toast(slot.owned ? `${slot.card_name}: la tienes.` : `${slot.card_name}: te falta.`);
+      toast(`${latinName(slot.card_name)}: ${slot.owned ? 'la tienes' : 'te falta'}.`);
     } catch (err) { toast(errorMessage(err), 'error'); }
   }
 
@@ -283,7 +284,7 @@ export async function binderView(root, id) {
 
   function describe(slot) {
     if (slot.kind === 'photo') return `Foto: ${slot.title || 'sin título'}`;
-    return `${slot.card_name} ${slot.card_number}, ${slot.owned ? 'la tienes' : 'te falta'}`;
+    return `${latinName(slot.card_name)} ${slot.card_number}, ${slot.owned ? 'la tienes' : 'te falta'}`;
   }
 
   async function doMove(from, to) {
