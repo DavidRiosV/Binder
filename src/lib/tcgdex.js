@@ -280,3 +280,20 @@ export function koreanImageUrls(setId, number) {
   // Algunos sets coreanos van en mayúsculas (SM7b → SM7B)
   return [...new Set([code, code.toUpperCase()])].map((set) => `${KO_IMAGES}/${series}/${set}/${set}_${String(number).padStart(3, '0')}.webp`);
 }
+
+/**
+ * Nombre de una carta (entrenador, objeto, energía…) en otro idioma occidental.
+ * Busca el texto en los demás idiomas y lee la misma carta (mismo id) en `lang`: «Agudeza de Lem» → «Clemont's Quick Wit».
+ */
+export async function translateCardName(text, lang) {
+  if (!WESTERN.includes(lang) || !text) return null;
+  const others = WESTERN.filter((l) => l !== lang);
+  const hits = await searchCards({ langs: others, name: text, page: 1, perPage: 5 });
+  for (const hit of hits) {
+    try {
+      const card = await getJson(`${API}/${lang}/cards/${encodeURIComponent(hit.id)}`);
+      if (card?.name && card.name.toLowerCase() !== text.toLowerCase()) return card.name;
+    } catch { /* esa carta no existe en este idioma: se prueba la siguiente */ }
+  }
+  return null;
+}

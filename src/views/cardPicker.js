@@ -1,7 +1,7 @@
 // Ventana grande para añadir cartas: filtros a la izquierda, idioma y buscador arriba,
 // cuadrícula de cartas con precio y una bandeja con las seleccionadas.
 import {
-  LANGS, searchCards, imageUrl, filterOptions, listSetsNewest, cardCached, cardPrice, typeColor, rarityLabel, TYPE_LIST, typeFilterValue,
+  LANGS, searchCards, translateCardName, imageUrl, filterOptions, listSetsNewest, cardCached, cardPrice, typeColor, rarityLabel, TYPE_LIST, typeFilterValue,
 } from '../lib/tcgdex.js';
 import { typeIcon } from './typeIcons.js';
 import { cardFace } from './cardFace.js';
@@ -71,6 +71,7 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
   const typeBox = h('div', { class: 'type-grid' });
   const typeNow = h('span', { class: 'type-current' });
   const status = h('p', { class: 'muted picker-status' });
+  let droppedNote = '';
   const grid = h('div', { class: 'picker-grid' });
   const sentinel = h('div', { class: 'picker-sentinel' });
   const setGrid = h('div', { class: 'set-grid', hidden: true });
@@ -212,8 +213,9 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
   }
 
   // --- Búsqueda ---
-  async function run(p) {
+  async function run(p, retried = false) {
     if (section !== 'cards') return;
+    if (!retried && p === 1) droppedNote = '';
     const id = ++runId;
     const q = input.value.trim();
     if (!defaultSetApplied) {
@@ -256,6 +258,27 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
         })));
         more = more || ja.length === PER_PAGE;
       }
+      // Nombre escrito en otro idioma (p. ej. «Agudeza de Lem» en la pestaña de inglés): se traduce con la misma carta
+      let translated = null;
+      if (!found.length && q && !mon && p === 1) {
+        translated = await translateCardName(q, lang).catch(() => null);
+        if (translated) {
+          found = await searchCards({ langs: [lang], name: translated, page, perPage: PER_PAGE, filters, sort: apiSort });
+          more = found.length === PER_PAGE;
+        }
+      }
+      // Sin resultados por culpa de filtros que se quedaron puestos de otra búsqueda: se quitan y se repite
+      const active = [
+        rarSel.value && `rareza «${rarSel.value}»`, catSel.value && `categoría «${catSel.value}»`,
+        typeIdx >= 0 && 'tipo', artist.value.trim() && `artista «${artist.value.trim()}»`,
+        setSel.value && setSel.value !== autoSet && 'expansión',
+      ].filter(Boolean);
+      if (!found.length && q && p === 1 && active.length && !retried) {
+        rarSel.value = ''; catSel.value = ''; artist.value = ''; typeIdx = -1; paintTypes();
+        if (setSel.value !== autoSet) setSel.value = '';
+        droppedNote = `No había nada con los filtros que tenías puestos (${active.join(', ')}), así que los he quitado.`;
+        return run(1, true);
+      }
       let byArtist = false;
       if (!found.length && q && !mon && !filters.illustrator && p === 1) {
         found = await searchCards({ langs: [lang], page, perPage: PER_PAGE, filters: { ...filters, illustrator: q }, sort: apiSort });
@@ -269,9 +292,9 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
       status.textContent = results.length
         ? [
           `${results.length}${hasMore ? '+' : ''} cartas`,
-          mon ? `de ${displayName(mon.name)} (#${mon.id})` : byArtist ? `ilustradas por «${q}»` : q ? `con «${q}»` : null,
+          mon ? `de ${displayName(mon.name)} (#${mon.id})` : byArtist ? `ilustradas por «${q}»` : translated ? `de «${translated}»` : q ? `con «${q}»` : null,
           setName ? `en ${setName}` : null,
-        ].filter(Boolean).join(' ')
+        ].filter(Boolean).join(' ') + (droppedNote ? `. ${droppedNote}` : '')
         : `No hay cartas${q ? ` de «${q}»` : ''} con estos filtros en ${LANGS.find((l) => l.code === lang).label.toLowerCase()}. Prueba otro idioma o quita filtros.`;
       paintGrid(found, p === 1);
     } catch (err) {
