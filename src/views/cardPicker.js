@@ -13,6 +13,8 @@ import { latinName } from '../lib/latinName.js';
 
 const PER_PAGE = 30;
 const LANG_KEY = 'binder:picker-lang';
+// Última búsqueda y filtros: se recuperan al volver a abrir el buscador
+const STATE_KEY = 'binder:picker-state';
 let speciesPromise = null;
 const species = () => (speciesPromise ??= loadSpecies().catch(() => { speciesPromise = null; return []; }));
 
@@ -185,6 +187,32 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
     h('span', { class: 'muted' }, `${s.cardCount?.official ?? s.cardCount?.total ?? '?'} cartas · ${s.id}`))));
   }
 
+  // --- Recordar la última búsqueda ---
+  function restoreState() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(STATE_KEY) ?? 'null'); } catch { saved = null; }
+    if (!saved) return;
+    const pick = (sel, v) => { if (v && [...sel.options].some((o) => o.value === v)) sel.value = v; };
+    if (!initial.name) input.value = saved.q ?? '';
+    pick(sortSel, saved.sort);
+    pick(rarSel, saved.rarity);
+    pick(catSel, saved.category);
+    artist.value = saved.artist ?? '';
+    typeIdx = Number.isInteger(saved.typeIdx) ? saved.typeIdx : -1;
+    paintTypes();
+    if (!saved.auto) {
+      pick(setSel, saved.set);
+      if (!saved.set || setSel.value === saved.set) defaultSetApplied = true;
+    }
+  }
+
+  function saveState() {
+    localStorage.setItem(STATE_KEY, JSON.stringify({
+      q: input.value.trim(), sort: sortSel.value, rarity: rarSel.value, category: catSel.value,
+      set: setSel.value, auto: Boolean(setSel.value && setSel.value === autoSet), artist: artist.value.trim(), typeIdx,
+    }));
+  }
+
   // --- Búsqueda ---
   async function run(p) {
     if (section !== 'cards') return;
@@ -196,6 +224,7 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
     }
     // Al escribir un nombre se busca en todas las expansiones, salvo que hayas elegido una tú
     if (q && autoSet && setSel.value === autoSet) { setSel.value = ''; autoSet = null; }
+    if (p === 1) saveState();
     page = p;
     loading = true;
     status.textContent = p === 1 ? 'Buscando…' : status.textContent;
@@ -362,5 +391,5 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
   if (container) container.append(dlg); else { document.body.append(dlg); dlg.showModal(); }
   input.focus();
   paintFooter();
-  loadOptions().then(() => run(1)).catch((err) => { status.textContent = errorMessage(err); });
+  loadOptions().then(() => { restoreState(); run(1); }).catch((err) => { status.textContent = errorMessage(err); });
 }
