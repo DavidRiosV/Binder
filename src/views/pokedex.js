@@ -3,7 +3,6 @@ import { loadSpecies, GENERATIONS, generationOf, displayName, spriteUrl } from '
 import { ownedIndex } from '../lib/store.js';
 import { h, errorMessage } from '../ui.js';
 import { openCardPicker } from './cardPicker.js';
-import { addManyToBinder } from './addTo.js';
 
 export async function pokedexView(root) {
   const head = h('div', { class: 'stat-row' });
@@ -49,12 +48,7 @@ export async function pokedexView(root) {
       onclick: () => openCardPicker({
         title: `Cartas de ${displayName(s.name)} · #${s.id}`,
         initial: { name: String(s.id) },
-        commitLabel: (n) => (n ? `Poner ${n} en un binder` : 'Poner en un binder'),
-        onAdd: async (cards, { owned: have }) => {
-          await addManyToBinder(cards, have);
-          owned = await ownedIndex();
-          paint();
-        },
+        onDone: async () => { owned = await ownedIndex(); paint(); },
       }),
     },
     h('img', { src: spriteUrl(s.id), alt: '', loading: 'lazy', width: 72, height: 72 }),

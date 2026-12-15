@@ -496,10 +496,7 @@ export async function binderView(root, id) {
     openCardPicker({
       title: `Añadir cartas a ${binder.name}`,
       currentPageOption: true,
-      onAddCollection: async (cards) => {
-        await store.addCardsToCollection(cards.map((c) => baseCardRow(c, true)));
-        toast(cards.length === 1 ? `${latinName(cards[0].name)} añadida a tu colección (sin binder).` : `${cards.length} cartas añadidas a tu colección (sin binder).`);
-      },
+      commitLabel: (n) => (n ? `Añadir ${n} a este binder` : 'Añadir a este binder'),
       onAdd: async (cards, { owned, currentPage }) => {
         const pages = visiblePages();
         const start = currentPage && pages.length ? pages[0] * size : 0;

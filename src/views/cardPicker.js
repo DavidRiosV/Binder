@@ -6,7 +6,9 @@ import {
 import { typeIcon } from './typeIcons.js';
 import { cardFace } from './cardFace.js';
 import { loadSpecies, findPokemon, displayName } from '../lib/pokedex.js';
-import { ownedIndex, wishIndex } from '../lib/store.js';
+import { ownedIndex, wishIndex, addCardsToCollection, addCardsToWishlist } from '../lib/store.js';
+import { addManyToBinder, cardRow } from './addTo.js';
+import { toast } from '../ui.js';
 import { formatEur } from '../lib/value.js';
 import { h, errorMessage } from '../ui.js';
 import { latinName, localPokemonName } from '../lib/latinName.js';
@@ -33,7 +35,18 @@ const SORTS = [
  * - onAdd(cards, { owned, currentPage }) → hace el trabajo; si lanza un error, la ventana sigue abierta.
  * - currentPageOption: muestra el interruptor «Añadir a la página actual».
  */
-export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd, onAddCollection = null, onAddWishlist = null, ownedOption = true, currentPageOption = false, initial = {}, container = null, commitLabel = null }) {
+/**
+ * Todas las búsquedas de cartas usan esta misma ventana (Cartas, Pokédex, Deseados, añadir a un binder…).
+ * Si no se indica otra cosa, el pie siempre trae las mismas acciones: Seleccionadas, ♡ A deseados,
+ * A mi colección y Poner en un binder. `onDone()` se llama después de cualquiera de ellas.
+ */
+export function openCardPicker({
+  title = 'Añadir cartas', single = false,
+  onAdd = (cards, { owned }) => addManyToBinder(cards, owned),
+  onAddCollection = defaultAddCollection, onAddWishlist = defaultAddWishlist, onDone = null,
+  ownedOption = true, currentPageOption = false, initial = {}, container = null,
+  commitLabel = (n) => (n ? `Poner ${n} en un binder` : 'Poner en un binder'),
+}) {
   let lang = initial.lang ?? localStorage.getItem(LANG_KEY) ?? 'es';
   if (!LANGS.some((l) => l.code === lang)) lang = 'es';
   let section = 'cards';
@@ -422,6 +435,7 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
     try {
       await handler(cards, { owned: ownedSwitch.checked, currentPage: pageSwitch.checked });
       close();
+      await onDone?.();
     } catch (err) {
       status.textContent = errorMessage(err);
       paintFooter();
@@ -439,4 +453,14 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
   input.focus();
   paintFooter();
   loadOptions().then(() => { restoreState(); run(1); }).catch((err) => { status.textContent = errorMessage(err); });
+}
+
+async function defaultAddCollection(cards) {
+  await addCardsToCollection(cards.map((c) => cardRow(c, true)));
+  toast(cards.length === 1 ? `${latinName(cards[0].name)} añadida a tu colección.` : `${cards.length} cartas añadidas a tu colección.`);
+}
+
+async function defaultAddWishlist(cards) {
+  await addCardsToWishlist(cards.map((c) => cardRow(c, false)));
+  toast(cards.length === 1 ? `${latinName(cards[0].name)} añadida a tu lista de deseados.` : `${cards.length} cartas añadidas a tu lista de deseados.`);
 }

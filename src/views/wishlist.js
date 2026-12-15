@@ -7,7 +7,6 @@ import { enrich } from '../lib/enrich.js';
 import { h, modal, toast, confirmDialog, errorMessage } from '../ui.js';
 import { openCardSheet } from './cardSheet.js';
 import { openCardPicker } from './cardPicker.js';
-import { cardRow } from './addTo.js';
 import { latinName } from '../lib/latinName.js';
 import { icon } from './icons.js';
 
@@ -113,16 +112,7 @@ export async function wishlistView(root) {
   function addCards() {
     openCardPicker({
       title: 'Añadir a deseados',
-      ownedOption: false,
-      commitLabel: (n) => (n ? `Añadir ${n} a deseados` : 'Añadir a deseados'),
-      onAdd: async (picked) => {
-        await store.addCardsToWishlist(picked.map((c) => cardRow(c, false)));
-        toast(picked.length === 1 ? 'Añadida a tu lista de deseados.' : `${picked.length} cartas añadidas a tu lista de deseados.`);
-        cards = await store.listWishlist();
-        fillOptions();
-        paint();
-        startEnrich();
-      },
+      onDone: async () => { cards = await store.listWishlist(); fillOptions(); paint(); startEnrich(); },
     });
   }
 
