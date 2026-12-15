@@ -14,6 +14,12 @@ import { icon } from './icons.js';
 import { latinName } from '../lib/latinName.js';
 import { coverPicker, applyCover } from './cover.js';
 
+// Diseños de reverso para huecos vacíos y cartas que faltan
+const SLEEVES = [
+  { key: 'classic', label: 'Clásico' },
+  { key: 'mimikyu', label: 'Funda Mimikyu', src: `${import.meta.env.BASE_URL}sleeves/mimikyu.png` },
+];
+
 export async function binderView(root, id) {
   root.append(h('p', { class: 'muted' }, 'Abriendo binder…'));
   let binder;
@@ -55,8 +61,20 @@ export async function binderView(root, id) {
       album,
       h('button', { class: 'turn-zone turn-next', 'aria-hidden': 'true', tabIndex: -1, onclick: () => turn(1) })),
     h('div', { class: 'pager' }, prev, h('div', { class: 'pager-info' }, pageLabel, pageValue), next),
-    settingsTab);
+  );
   root.replaceChildren(view_);
+  // La pestaña y el panel van en <body> para quedar pegados al borde de la ventana
+  // (dentro de la página, la animación de entrada los desplazaba). Se quitan al salir del binder.
+  document.querySelectorAll('.settings-tab, .side-panel').forEach((x) => x.remove());
+  document.body.append(settingsTab);
+  const leave = () => {
+    if (document.body.contains(album)) return;
+    settingsTab.remove(); panelEl?.remove(); panelEl = null;
+    document.body.classList.remove('binder-panel-open');
+    window.removeEventListener('hashchange', onHash);
+  };
+  const onHash = () => setTimeout(leave);
+  window.addEventListener('hashchange', onHash);
 
   const onKey = (e) => {
     if (!document.body.contains(album)) { document.removeEventListener('keydown', onKey); return; }
@@ -286,6 +304,11 @@ export async function binderView(root, id) {
   }
 
   function cardBack(label) {
+    const sleeve = SLEEVES.find((x) => x.key === look().backStyle && x.src);
+    if (sleeve) {
+      return h('div', { class: 'card-back card-back-sleeve', style: { '--sleeve': `url("${sleeve.src}")` } },
+        label ? h('span', { class: 'card-back-label' }, label) : null);
+    }
     return h('div', { class: 'card-back' }, h('span', { class: 'card-back-mark', 'aria-hidden': 'true' }), label ? h('span', { class: 'card-back-label' }, label) : null);
   }
 
@@ -498,7 +521,7 @@ export async function binderView(root, id) {
     if (!open) {
       panelEl?.remove();
       panelEl = null;
-      view_.classList.remove('panel-open');
+      document.body.classList.remove('binder-panel-open');
       settingsTab.setAttribute('aria-expanded', 'false');
       return;
     }
@@ -552,7 +575,12 @@ export async function binderView(root, id) {
             h('p', { class: 'muted' }, `${size} cartas por página`)]),
           row('backs', 'back', 'Reversos', backsOn ? `${backsOn} de 2` : 'No', [
             toggle('emptyBacks', 'Huecos vacíos como reverso'),
-            toggle('missingBacks', 'Cartas que faltan como reverso', 'Tapa la carta con un reverso y su nombre')]),
+            toggle('missingBacks', 'Cartas que faltan como reverso', 'Tapa la carta con un reverso y su nombre'),
+            h('span', { class: 'field-label' }, 'Diseño del reverso'),
+            h('div', { class: 'back-styles' }, SLEEVES.map((sl) => h('button', {
+              type: 'button', class: 'back-style', 'aria-pressed': String((lk.backStyle ?? 'classic') === sl.key), title: sl.label,
+              onclick: () => saveSettings({ backStyle: sl.key }).then(render),
+            }, sl.src ? h('img', { src: sl.src, alt: '' }) : h('span', { class: 'back-style-classic' }), h('span', {}, sl.label))))]),
           row('visibility', 'eye', 'Visibilidad', lk.dimMissing ? (colorCount ? `${colorCount} en color` : 'En gris') : 'Todo en color', [
             toggle('dimMissing', 'Cartas que faltan en blanco y negro'),
             h('p', { class: 'muted' }, 'Pasa el ratón por una carta y pulsa el ojo para verla en color aunque te falte.'),
@@ -604,8 +632,8 @@ export async function binderView(root, id) {
       h('header', { class: 'side-panel-head' }, title, h('button', { class: 'icon-btn', 'aria-label': 'Cerrar ajustes', onclick: close }, '✕')),
       body);
     render();
-    view_.append(panelEl);
-    view_.classList.add('panel-open');
+    document.body.append(panelEl);
+    document.body.classList.add('binder-panel-open');
     settingsTab.setAttribute('aria-expanded', 'true');
   }
 
