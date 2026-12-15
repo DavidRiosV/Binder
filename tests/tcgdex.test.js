@@ -146,7 +146,8 @@ describe('altImageUrls (imágenes de respaldo para cartas asiáticas)', () => {
     expect(altImageUrls('ko', 'SV6-010')[1]).toBe(`${base}/SV6/SV6_010_R_JP_LG.png`);
   });
   it('nada para otros idiomas o ids raros', () => {
-    expect(altImageUrls('zh-cn', 'CSV9C-001')).toEqual([]);
+    expect(altImageUrls('zh-cn', 'CSV9C-001')).toEqual(['https://tcg.mik.moe/static/img/CSV9C/001.png']);
+    expect(altImageUrls('xx', 'CSV9C-001')).toEqual([]);
     expect(altImageUrls('es', 'mep-059')).toEqual([
       'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/MEP/MEP_059_R_ES_LG.png',
       'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/MEP/MEP_59_R_ES_LG.png',

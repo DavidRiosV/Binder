@@ -1,4 +1,6 @@
 // Acceso a la API pública de TCGdex (https://tcgdex.dev). Gratis y sin clave.
+// El chino simplificado sale de tcg.mik.moe (TCGdex no tiene sus cartas).
+import { cnSearch, cnSets, cnSet, cnCard, cnImageUrls } from './mikmoe.js';
 
 const API = 'https://api.tcgdex.net/v2';
 
@@ -61,6 +63,7 @@ export async function searchCards({ langs, name, setId, page = 1, perPage = 30, 
     langs.map(async (lang) => {
       const f = filtersFor ? filtersFor(lang) : filters;
       if (f === null) return [];
+      if (lang === 'zh-cn') return cnSearch({ name, setId, page, perPage, filters: f ?? {} });
       const list = await getJson(cardsUrl({ lang, name, setId, page, perPage, filters: f, sort }));
       return (Array.isArray(list) ? list : []).map((c) => ({ ...c, lang }));
     }),
@@ -69,15 +72,18 @@ export async function searchCards({ langs, name, setId, page = 1, perPage = 30, 
 }
 
 export async function listSets(lang) {
+  if (lang === 'zh-cn') return cnSets();
   const sets = await getJson(`${API}/${lang}/sets`);
   return Array.isArray(sets) ? sets : [];
 }
 
 export async function getSet(lang, id) {
+  if (lang === 'zh-cn') return cnSet(id);
   return getJson(`${API}/${lang}/sets/${encodeURIComponent(id)}`);
 }
 
 export async function getCard(lang, id) {
+  if (lang === 'zh-cn') return cnCard(id);
   try {
     return await getJson(`${API}/${lang}/cards/${encodeURIComponent(id)}`);
   } catch (err) {
@@ -153,6 +159,7 @@ const setsByDate = new Map();
 
 /** Expansiones de un idioma, de la más nueva a la más antigua. */
 export function listSetsNewest(lang) {
+  if (lang === 'zh-cn') return cnSets().then((s) => s.slice().reverse());
   if (!setsByDate.has(lang)) {
     setsByDate.set(lang, getJson(`${API}/${lang}/sets?sort:field=releaseDate&sort:order=DESC`)
       .then((s) => (Array.isArray(s) ? s : []))
@@ -248,6 +255,7 @@ const WESTERN = ['en', 'es', 'fr', 'de', 'it', 'pt'];
 const LIMITLESS_INTL = 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci';
 
 export function altImageUrls(lang, cardId) {
+  if (lang === 'zh-cn') return cnImageUrls(cardId);
   const m = /^(.+)-(\d+)$/.exec(String(cardId ?? ''));
   if (!m) return [];
   const n = Number(m[2]);
