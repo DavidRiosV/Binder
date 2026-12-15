@@ -970,3 +970,28 @@ body { background: var(--leather); }
 @media (min-width: 1100px) { .binder-view.panel-open { padding-right: var(--panel-w); } }
 @media (max-width: 520px) { .binder-view { --panel-w: 100vw; } .settings-tab[aria-expanded='true'] { display: none; } }
 .cover-preview .cover-title { overflow-wrap: normal; word-break: keep-all; }
+
+/* Botones de la carta: abajo a la derecha, redondos y discretos */
+.card-tools {
+  top: auto; left: auto; right: 6px; bottom: 6px; flex-direction: row; gap: 5px; padding: 0; background: none; backdrop-filter: none;
+}
+.card-tool {
+  width: 30px; height: 30px; border-radius: 50%;
+  background: rgba(255,255,255,.92); color: var(--ink); box-shadow: 0 3px 10px -2px rgba(0,0,0,.45);
+  transition: transform .12s, background .12s, color .12s;
+}
+.card-tool:hover { background: #fff; transform: translateY(-1px) scale(1.06); }
+.card-tool.is-on { background: #3fae5a; color: #fff; }
+.card-tool.is-on:hover { background: #369a4e; }
+.card-tool.is-danger { background: #e0453a; color: #fff; }
+.card-tool.is-danger:hover { background: #c9362c; }
+.card-tools { animation: pop .12s ease-out; }
+@container (max-width: 80px) { .card-tool { width: 24px; height: 24px; } }
+
+/* Hueco vacío al pasar el ratón: solo se oscurece un poco */
+.pocket.is-active,
+.sheet:not(.is-moving) .pocket.empty:hover, .sheet:not(.is-moving) .pocket.empty:focus-within {
+  background: #b9c2cf; box-shadow: 0 0 0 2px color-mix(in srgb, var(--marigold) 70%, transparent), 0 8px 18px -10px rgba(0,0,0,.4);
+}
+.pocket .slot-act { background: rgba(24,32,46,.82); border-color: transparent; color: #fff; }
+.pocket .slot-act:hover, .pocket .slot-act:focus-visible { background: rgba(24,32,46,.95); border-color: var(--marigold); }

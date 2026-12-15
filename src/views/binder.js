@@ -1,7 +1,7 @@
 import * as store from '../lib/store.js';
 import * as photos from '../lib/photos.js';
 import { langLabel } from '../lib/tcgdex.js';
-import { pageSize, slotsOnPage, moveSlot, spreads, spreadOfPage, PAGE_SIZES, pagesForLayout, closeGap, openGap } from '../lib/grid.js';
+import { pageSize, slotsOnPage, moveSlot, spreads, spreadOfPage, PAGE_SIZES, pagesForLayout, openGap } from '../lib/grid.js';
 import { binderValue, formatEur } from '../lib/value.js';
 import { enrich } from '../lib/enrich.js';
 import { openCardSheet } from './cardSheet.js';
@@ -255,17 +255,18 @@ export async function binderView(root, id) {
     return el;
   }
 
-  // Barra que aparece al pasar el ratón por una carta: verla en color, marcarla como tuya, moverla
+  // Botones que aparecen abajo a la derecha al pasar el ratón por una carta: verla en color, la tengo, quitarla.
+  // Para moverla basta con arrastrarla o usar «Mover de hueco» en su ficha.
   function cardTools(slot) {
-    const tool = (name, label, action, on = false) => h('button', {
-      type: 'button', class: `card-tool${on ? ' is-on' : ''}`, title: label, 'aria-label': label, draggable: false,
+    const tool = (name, label, action, on = false, cls = '') => h('button', {
+      type: 'button', class: `card-tool${on ? ' is-on' : ''} ${cls}`.trim(), title: label, 'aria-label': label, draggable: false,
       onclick: (e) => { e.stopPropagation(); action(); },
       onkeydown: (e) => e.stopPropagation(),
     }, icon(name));
     return h('div', { class: 'card-tools' },
       slot.owned ? null : tool(inColor(slot) ? 'eye' : 'eyeOff', inColor(slot) ? 'Se ve en color aunque te falte. Pulsa para verla en gris' : 'Verla en color aunque te falte', () => toggleColor(slot), inColor(slot)),
       tool('check', slot.owned ? 'La tienes. Pulsa para marcar que te falta' : 'Marcar que la tienes', () => toggleOwned(slot), slot.owned),
-      tool('move', 'Mover de hueco', () => { moving = slot.position; paint(); }));
+      tool('trash', 'Quitar del binder', async () => { if (await confirmDialog(`Se quitará ${latinName(slot.card_name)} de este binder.`, 'Quitar')) removeSlot(slot); }, false, 'is-danger'));
   }
 
   async function toggleColor(slot) {
@@ -339,7 +340,6 @@ export async function binderView(root, id) {
 
   // Acciones dentro del propio hueco vacío, como en un álbum de verdad
   function slotActions(position) {
-    const last = Math.max(-1, ...slots.map((x) => x.position));
     const act = (icon, label, fn, cls = '') => h('button', {
       type: 'button', class: `slot-act ${cls}`, title: label,
       onclick: (e) => { e.stopPropagation(); activeEmpty = null; fn(); },
@@ -348,7 +348,6 @@ export async function binderView(root, id) {
       act('＋', 'Añadir carta', () => pickCard(position)),
       act('▣', 'Subir foto', () => pickPhoto(position)),
       act('🔗', 'Imagen por enlace', () => pickLink(position)),
-      position < last ? act('−', 'Quitar hueco', () => removeGap(position)) : null,
       h('button', {
         type: 'button', class: 'slot-insert', title: 'Insertar un hueco aquí', 'aria-label': 'Insertar un hueco después de este',
         onclick: (e) => { e.stopPropagation(); activeEmpty = null; insertGap(position); },
@@ -366,15 +365,6 @@ export async function binderView(root, id) {
       paint();
       await store.moveSlots(changes);
     } catch (err) { slots = before; paint(); toast(errorMessage(err), 'error'); }
-  }
-
-  async function removeGap(position) {
-    const changes = closeGap(slots, position);
-    if (!changes.length) return;
-    const before = slots.map((x) => ({ ...x }));
-    for (const c of changes) slots.find((x) => x.id === c.id).position = c.position;
-    paint();
-    try { await store.moveSlots(changes); } catch (err) { slots = before; paint(); toast(errorMessage(err), 'error'); }
   }
 
   function pickLink(position) {
