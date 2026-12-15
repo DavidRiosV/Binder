@@ -6,6 +6,7 @@ import { loginView } from './views/login.js';
 import { bindersView } from './views/binders.js';
 import { binderView } from './views/binder.js';
 import { collectionView } from './views/collection.js';
+import { wishlistView } from './views/wishlist.js';
 import { searchView } from './views/searchPage.js';
 import { pokedexView } from './views/pokedex.js';
 import { applyTheme } from './lib/theme.js';
@@ -21,6 +22,7 @@ const root = document.getElementById('app');
 route(/^\/$/, (el) => bindersView(el));
 route(/^\/b\/([\w-]+)$/, (el, id) => binderView(el, id));
 route(/^\/coleccion$/, (el) => collectionView(el));
+route(/^\/deseados$/, (el) => wishlistView(el));
 route(/^\/buscar(?:\?(.*))?$/, (el, q) => searchView(el, q));
 route(/^\/pokedex$/, (el) => pokedexView(el));
 
@@ -35,6 +37,7 @@ function setupMissing() {
 const NAV = [
   { href: '#/', label: 'Binders', match: /^#?\/?$|^#\/b\// },
   { href: '#/coleccion', label: 'Colección', match: /^#\/coleccion/ },
+  { href: '#/deseados', label: 'Deseados', match: /^#\/deseados/ },
   { href: '#/buscar', label: 'Cartas', match: /^#\/buscar/ },
   { href: '#/pokedex', label: 'Pokédex', match: /^#\/pokedex/ },
 ];
@@ -64,6 +67,7 @@ function shell(user) {
     h('div', { class: 'user-menu-head' }, h('strong', {}, name), h('span', { class: 'muted' }, user.email)),
     h('button', { role: 'menuitem', onclick: () => { menu.hidden = true; openCustomize(); } }, 'Personalizar'),
     h('button', { role: 'menuitem', onclick: () => { menu.hidden = true; location.hash = '#/coleccion'; } }, 'Mi colección'),
+    h('button', { role: 'menuitem', onclick: () => { menu.hidden = true; location.hash = '#/deseados'; } }, 'Lista de deseados'),
     h('button', { role: 'menuitem', class: 'danger', onclick: () => supabase.auth.signOut() }, 'Salir'));
   const userBtn = h('button', {
     class: 'user-chip', 'aria-haspopup': 'menu',

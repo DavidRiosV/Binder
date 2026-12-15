@@ -6,7 +6,7 @@ import {
 import { typeIcon } from './typeIcons.js';
 import { cardFace } from './cardFace.js';
 import { loadSpecies, findPokemon, displayName } from '../lib/pokedex.js';
-import { ownedIndex } from '../lib/store.js';
+import { ownedIndex, wishIndex } from '../lib/store.js';
 import { formatEur } from '../lib/value.js';
 import { h, errorMessage } from '../ui.js';
 import { latinName, localPokemonName } from '../lib/latinName.js';
@@ -33,7 +33,7 @@ const SORTS = [
  * - onAdd(cards, { owned, currentPage }) → hace el trabajo; si lanza un error, la ventana sigue abierta.
  * - currentPageOption: muestra el interruptor «Añadir a la página actual».
  */
-export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd, onAddCollection = null, currentPageOption = false, initial = {}, container = null, commitLabel = null }) {
+export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd, onAddCollection = null, onAddWishlist = null, ownedOption = true, currentPageOption = false, initial = {}, container = null, commitLabel = null }) {
   let lang = initial.lang ?? localStorage.getItem(LANG_KEY) ?? 'es';
   if (!LANGS.some((l) => l.code === lang)) lang = 'es';
   let section = 'cards';
@@ -52,6 +52,8 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
   const selected = new Map(); // "lang/id" → carta
   const details = new Map(); // "lang/id" → { price, rarity }
   ownedIndex().then((o) => { owned = o; paintGrid(); }).catch(() => {});
+  let wished = new Set();
+  wishIndex().then((w) => { wished = w; if (w.size) paintGrid(); }).catch(() => {});
 
   // En una ventana (dialog) o dentro de una página (container)
   const dlg = h(container ? 'div' : 'dialog', { class: `picker${container ? ' picker-inline' : ''}`, 'aria-label': title });
@@ -81,6 +83,7 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
   const trayBtn = h('button', { class: 'btn tray-btn', type: 'button', onclick: () => { tray.hidden = !tray.hidden; paintTray(); } });
   const addBtn = h('button', { class: 'btn btn-primary', type: 'button', onclick: () => commit([...selected.values()]) });
   // Añadir a «Mi colección» sin ponerlas en ningún binder
+  const wishBtn = onAddWishlist ? h('button', { class: 'btn', type: 'button', title: 'Cartas que quieres conseguir', onclick: () => commit([...selected.values()], onAddWishlist) }, '♡ A deseados') : null;
   const collBtn = onAddCollection ? h('button', { class: 'btn', type: 'button', title: 'Se guardan como tuyas sin ocupar huecos de ningún binder', onclick: () => commit([...selected.values()], onAddCollection) }, 'A mi colección') : null;
 
   const langTabs = h('div', { class: 'lang-tabs', role: 'tablist' }, LANGS.map((l) => h('button', {
@@ -118,10 +121,10 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
 
   const footer = h('footer', { class: 'picker-foot' },
     h('div', { class: 'picker-switches' },
-      h('label', { class: 'switch' }, h('span', {}, h('strong', {}, 'Las tengo')), ownedSwitch),
+      ownedOption ? h('label', { class: 'switch' }, h('span', {}, h('strong', {}, 'Las tengo')), ownedSwitch) : null,
       currentPageOption && !single ? h('label', { class: 'switch' }, h('span', {}, h('strong', {}, 'Añadir a la página actual')), pageSwitch) : null),
     single ? h('span', { class: 'muted' }, 'Pulsa Añadir en la carta que quieras poner en el hueco.')
-      : h('div', { class: 'picker-commit' }, trayBtn, collBtn, addBtn),
+      : h('div', { class: 'picker-commit' }, trayBtn, wishBtn, collBtn, addBtn),
     tray);
 
   dlg.append(
@@ -345,7 +348,8 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
     const el = h('article', { class: `tile${isSel ? ' is-selected' : ''}`, dataset: { key } },
       h('div', { class: 'tile-img' },
         cardFace({ lang: c.lang, id: c.id, name: c.name, image: c.image, dexIds: d?.dexIds, types: d?.types, setName: d?.setName, number: c.localId, category: d?.category }),
-        owned.cards.has(key) ? h('span', { class: 'have-tag' }, 'La tienes') : null),
+        owned.cards.has(key) ? h('span', { class: 'have-tag' }, 'La tienes')
+          : wished.has(key) ? h('span', { class: 'have-tag wish-tag' }, '♡ En deseados') : null),
       h('div', { class: 'tile-row' }, h('strong', { class: 'tile-name', title: c.name }, latinName(c.name)), price),
       meta, btn);
     if (!d) watch(el, c);
@@ -394,6 +398,7 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
     trayBtn.disabled = n === 0;
     addBtn.textContent = commitLabel ? commitLabel(n) : n === 1 ? 'Añadir 1 carta' : `Añadir ${n} cartas`;
     addBtn.disabled = n === 0;
+    if (wishBtn) wishBtn.disabled = n === 0;
     if (collBtn) { collBtn.disabled = n === 0; collBtn.textContent = n ? `${n === 1 ? 'Solo' : 'Solo las ' + n} a mi colección` : 'A mi colección'; }
     if (!n) tray.hidden = true;
     if (!tray.hidden) paintTray();
@@ -413,6 +418,7 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
     if (!cards.length) return;
     addBtn.disabled = true;
     if (collBtn) collBtn.disabled = true;
+    if (wishBtn) wishBtn.disabled = true;
     try {
       await handler(cards, { owned: ownedSwitch.checked, currentPage: pageSwitch.checked });
       close();

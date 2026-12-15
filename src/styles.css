@@ -1189,3 +1189,18 @@ a.binder-name:hover { color: var(--marigold); }
   .binder-row-main .binder-name { display: block; }
   .binder-row-main .row-badge { display: inline-block; margin-left: 0.4rem; vertical-align: 2px; }
 }
+
+/* Lista de deseados */
+.page-sub { margin: 0.3rem 0 0; }
+.status-pill.is-wish { background: #e0577a; border-color: #e0577a; color: #fff; }
+.have-tag.wish-tag { background: #e0577a; color: #fff; }
+.wish-card .coll-price { color: #ff9db5; }
+@media (max-width: 600px) {
+  .stat-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+  .stat { min-width: 0; padding: 0.7rem 0.85rem; }
+  .stat strong { font-size: 1.25rem; }
+  .stat span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .toolbar input[type="search"] { grid-column: 1 / -1; }
+  .toolbar select { min-width: 0; width: 100%; }
+}

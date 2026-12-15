@@ -9,12 +9,15 @@ function check({ data, error }) {
 
 // Las cartas que tienes sin ponerlas en ningún binder viven en un binder oculto («Sin binder»).
 export const isLoose = (b) => b?.settings?.loose === true;
+export const isWish = (b) => b?.settings?.wishlist === true;
+/** Binders internos que no se enseñan en Mis binders: cartas sueltas y lista de deseados. */
+const isHidden = (b) => isLoose(b) || isWish(b);
 const today = () => new Date().toISOString().slice(0, 10);
 
 export async function listBinders() {
   const binders = check(await supabase.from('binders').select('*').order('created_at', { ascending: false }));
   const slots = check(await supabase.from('slots').select('binder_id, kind, owned, price_eur, updated_at'));
-  return binders.filter((b) => !isLoose(b)).map((b) => {
+  return binders.filter((b) => !isHidden(b)).map((b) => {
     const all = slots.filter((s) => s.binder_id === b.id);
     const mine = all.filter((s) => s.kind === 'card');
     const value = mine.reduce((sum, s) => sum + (s.owned && s.price_eur != null ? Number(s.price_eur) : 0), 0);
@@ -92,7 +95,7 @@ export async function setOwnedForBinder(binderId, owned) {
 
 export async function listBindersBasic() {
   const list = check(await supabase.from('binders').select('id, name, rows, cols, pages, cover_color, settings').order('created_at', { ascending: false }));
-  return list.filter((b) => !isLoose(b));
+  return list.filter((b) => !isHidden(b));
 }
 
 /** El binder oculto donde van las cartas de tu colección que no están en ningún binder (se crea la primera vez). */
@@ -138,4 +141,39 @@ export async function addCardToBinder(binder, row) {
   const size = binder.rows * binder.cols;
   if (position >= binder.pages * size) await updateBinder(binder.id, { pages: Math.floor(position / size) + 1 });
   return insertSlot({ ...row, binder_id: binder.id, position });
+}
+
+// --- Lista de deseados: un binder interno con las cartas que quieres (sin tenerlas) ---
+
+/** El binder oculto de la lista de deseados (se crea la primera vez). */
+export async function wishBinder() {
+  const found = check(await supabase.from('binders').select('*').eq('settings->>wishlist', 'true').limit(1));
+  if (found.length) return found[0];
+  return createBinder({ name: 'Lista de deseados', kind: 'free', rows: 3, cols: 3, pages: 1, settings: { wishlist: true } });
+}
+
+export async function listWishlist() {
+  const found = check(await supabase.from('binders').select('id').eq('settings->>wishlist', 'true').limit(1));
+  if (!found.length) return [];
+  return check(await supabase.from('slots').select('*').eq('binder_id', found[0].id).eq('kind', 'card').order('position', { ascending: false }));
+}
+
+export async function addCardsToWishlist(rows) {
+  const b = await wishBinder();
+  return addCardsToBinder(b, rows.map((r) => ({ ...r, owned: false, acquired_at: null })));
+}
+
+/** Claves «idioma/id» de las cartas de tu lista de deseados. */
+export async function wishIndex() {
+  const found = check(await supabase.from('binders').select('id').eq('settings->>wishlist', 'true').limit(1));
+  if (!found.length) return new Set();
+  const rows = check(await supabase.from('slots').select('card_id, card_lang').eq('binder_id', found[0].id));
+  return new Set(rows.map((r) => `${r.card_lang}/${r.card_id}`));
+}
+
+/** «¡La conseguí!»: pasa la carta de deseados a tu colección (sin binder), marcada como tuya desde hoy. */
+export async function obtainWish(slot) {
+  const loose = await looseBinder();
+  await moveCardToBinder(slot, loose);
+  return updateSlot(slot.id, { owned: true, acquired_at: today() });
 }

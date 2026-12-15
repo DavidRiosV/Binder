@@ -28,7 +28,7 @@ export function cardmarketUrl(name) {
 
 /**
  * Abre la ficha. opts: { onChange(slot), onMove(), onRemove(), binderName, inColor, onToggleColor,
- *   onRemoveFromCollection(), onPutInBinder() } (todas opcionales).
+ *   onRemoveFromCollection(), onPutInBinder(), onObtain(), onRemoveFromWishlist(), onAddWishlist() } (todas opcionales).
  * Con opts.list (las cartas de la lista que estás viendo) se puede pasar a la anterior o la siguiente
  * con las flechas, el teclado o deslizando; opts.optionsFor(slot) da las acciones de cada una.
  */
@@ -82,7 +82,7 @@ export function openCardSheet(slot, opts = {}) {
   }, { cls: 'modal-card' });
 }
 
-function sheetBody(slot, { onChange, onMove, onRemove, binderName, inColor, onToggleColor, onRemoveFromCollection, onPutInBinder } = {}, close) {
+function sheetBody(slot, { onChange, onMove, onRemove, binderName, inColor, onToggleColor, onRemoveFromCollection, onPutInBinder, onObtain, onRemoveFromWishlist, onAddWishlist } = {}, close) {
   const shownName = latinName(slot.card_name);
   const acquired = h('input', { type: 'date', value: slot.acquired_at ?? '' });
   // Estado: fila de botones tipo Cardmarket (MT, NM, EX…); se guarda el nombre completo
@@ -155,7 +155,8 @@ function sheetBody(slot, { onChange, onMove, onRemove, binderName, inColor, onTo
         h('a', { class: 'price-link', href: cardmarketUrl(shownName), target: '_blank', rel: 'noopener' }, 'Ver en Cardmarket ↗'))),
     h('div', { class: 'sheet-right' },
       h('div', { class: 'sheet-tags' },
-        h('span', { class: `status-pill ${slot.owned ? 'is-owned' : ''}` }, slot.owned ? '✓ La tienes' : 'Te falta'),
+        onObtain ? h('span', { class: 'status-pill is-wish' }, '♡ La quieres')
+          : h('span', { class: `status-pill ${slot.owned ? 'is-owned' : ''}` }, slot.owned ? '✓ La tienes' : 'Te falta'),
         h('span', { class: 'tag' }, langLabel(slot.card_lang)),
         slot.year ? h('span', { class: 'tag' }, String(slot.year)) : null,
         shownName !== slot.card_name ? h('span', { class: 'tag tag-orig', lang: slot.card_lang }, slot.card_name) : null),
@@ -176,7 +177,11 @@ function sheetBody(slot, { onChange, onMove, onRemove, binderName, inColor, onTo
       h('div', { class: 'copy-field' }, h('span', { class: 'copy-label' }, 'Estado'), condRow),
       h('div', { class: 'two-col' }, h('label', {}, 'Fecha de obtención', acquired), h('label', {}, 'Lo que pagaste (€)', paid)),
       h('label', {}, 'Notas', notes)) : null,
+      onObtain ? h('div', { class: 'sheet-actions' },
+        h('button', { class: 'btn btn-primary', onclick: () => { close(); onObtain(); } }, '¡La conseguí!'),
+        onRemoveFromWishlist ? h('button', { class: 'btn btn-ghost', onclick: () => { close(); onRemoveFromWishlist(); } }, 'Quitar de deseados') : null) :
       h('div', { class: 'sheet-actions' },
+        onAddWishlist && !slot.owned ? h('button', { class: 'btn', onclick: () => { close(); onAddWishlist(); } }, '♡ A deseados') : null,
         onPutInBinder ? h('button', { class: 'btn', onclick: () => { close(); onPutInBinder(); } }, 'Poner en un binder') : null,
         onRemoveFromCollection ? h('button', { class: 'btn btn-ghost', onclick: () => { close(); onRemoveFromCollection(); } }, 'Quitar de mi colección') : ownedBtn,
         onToggleColor && !slot.owned ? h('button', { class: 'btn', onclick: () => { close(); onToggleColor(); } }, inColor ? 'Verla en gris' : 'Verla en color') : null,

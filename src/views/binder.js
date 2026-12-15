@@ -330,6 +330,14 @@ export async function binderView(root, id) {
     await saveSettings({ colorIds: [...ids] });
   }
 
+  async function addToWishlist(slot) {
+    try {
+      const fields = ['card_id', 'card_lang', 'card_name', 'card_number', 'card_image', 'set_id', 'set_name', 'year', 'rarity', 'category', 'types', 'illustrator', 'dex_ids', 'price_eur', 'price_updated_at', 'details_at'];
+      await store.addCardsToWishlist([{ kind: 'card', ...Object.fromEntries(fields.filter((f) => slot[f] !== undefined).map((f) => [f, slot[f]])) }]);
+      toast(`${latinName(slot.card_name)} añadida a tu lista de deseados.`);
+    } catch (err) { toast(errorMessage(err), 'error'); }
+  }
+
   async function toggleOwned(slot) {
     const patch = { owned: !slot.owned };
     if (!slot.owned && !slot.acquired_at) patch.acquired_at = new Date().toISOString().slice(0, 10);
@@ -388,6 +396,7 @@ export async function binderView(root, id) {
         onChange: () => paint(),
         binderName: binder.name,
         optionsFor: (s) => ({
+          onAddWishlist: () => addToWishlist(s),
           onMove: () => { moving = s.position; paint(); },
           onRemove: () => removeSlot(s),
           inColor: inColor(s),
