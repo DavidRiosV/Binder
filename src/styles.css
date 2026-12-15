@@ -968,7 +968,7 @@ body { background: var(--leather); }
 .panel-form { display: grid; gap: 0.6rem; }
 .panel-form .cover-picker { grid-template-columns: 90px minmax(0, 1fr); }
 .panel-form .cover-preview { width: 90px; }
-@media (min-width: 1100px) { .binder-panel-open .binder-view { padding-right: var(--panel-w); } }
+@media (min-width: 1100px) { body.binder-panel-open main.content { max-width: none; margin: 0 var(--panel-w) 0 0; } }
 @media (max-width: 520px) { :root { --panel-w: 100vw; } .settings-tab[aria-expanded='true'] { display: none; } }
 .cover-preview .cover-title { overflow-wrap: normal; word-break: keep-all; }
 
@@ -1029,7 +1029,7 @@ body { background: var(--leather); }
 
 /* Panel de Ajustes al estilo del ejemplo: bajo la barra superior, ligero, con pie de guardado */
 .side-panel {
-  top: 4rem; padding: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); overflow: hidden;
+  top: var(--panel-top, 4rem); padding: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); overflow: hidden;
   background: color-mix(in srgb, var(--leather) 70%, #000 30%); border-left: 1px solid var(--leather-3);
 }
 .side-panel-head { position: static; padding: 1.1rem 1.25rem 0.6rem; background: none; }

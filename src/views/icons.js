@@ -20,6 +20,7 @@ const PATHS = {
   collapse: '<path d="m7 4 5 5 5-5M7 20l5-5 5 5"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   cloud: '<path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z"/><path d="m9.5 13.5 2 2 3.5-3.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
   move: '<path d="M12 3v18M3 12h18M8 7l4-4 4 4M8 17l4 4 4-4M7 8l-4 4 4 4M17 8l4 4-4 4"/>',
 };
 

@@ -54,7 +54,6 @@ export async function binderView(root, id) {
   const settingsTab = h('button', { class: 'settings-tab', type: 'button', 'aria-expanded': 'false', onclick: () => togglePanel() },
     icon('gear'), h('span', {}, 'Ajustes'));
   const view_ = h('div', { class: 'binder-view' },
-    h('a', { class: 'back', href: '#/' }, '‹ Mis binders'),
     banner,
     h('div', { class: 'album-stage' },
       h('button', { class: 'turn-zone turn-prev', 'aria-hidden': 'true', tabIndex: -1, onclick: () => turn(-1) }),
@@ -201,11 +200,7 @@ export async function binderView(root, id) {
         h('p', { class: 'cover-value' }, h('strong', {}, formatEur(binderValue(slots).owned)), ' en cartas que tienes'),
         h('div', { class: 'cover-progress' },
           h('div', { class: 'bar', 'aria-label': `${st.pct}% completado` }, h('span', { style: { width: `${st.pct}%` } })),
-          h('span', {}, `${st.pct}% completado`))),
-      h('div', { class: 'cover-actions' },
-        h('button', { class: 'btn btn-primary', onclick: addCards }, 'Añadir cartas'),
-        h('button', { class: 'btn', onclick: addPage }, 'Añadir página'),
-        h('button', { class: 'btn btn-ghost', onclick: () => togglePanel(true) }, 'Ajustes')));
+          h('span', {}, `${st.pct}% completado`))));
     applyCover(leaf, binder);
     return leaf;
   }
@@ -630,6 +625,7 @@ export async function binderView(root, id) {
           row('prices', 'tag', 'Precios de las cartas', lk.showPrices ? 'Sí' : 'No', [
             toggle('showPrices', 'Mostrar el precio en cada carta', 'Tendencia de Cardmarket, abajo a la izquierda')])),
         group('Organizar',
+          row('add', 'plus', 'Añadir cartas', null, null, () => addCards()),
           row('sort', 'sort', 'Ordenar cartas', lk.sortedBy ? SORT_KEYS[lk.sortedBy]?.label : 'A mano', [
             h('div', { class: 'sort-list' }, Object.entries(SORT_KEYS).map(([k, v]) => h('button', {
               type: 'button', class: 'sort-opt', onclick: () => sortBinder(k).then(render),
@@ -697,6 +693,14 @@ export async function binderView(root, id) {
     render();
     document.body.append(panelEl);
     document.body.classList.add('binder-panel-open');
+    // El panel empieza justo debajo de la barra superior (en el móvil la barra es más alta)
+    const placePanel = () => {
+      if (!panelEl) { window.removeEventListener('resize', placePanel); return; }
+      const bar = document.querySelector('.topbar');
+      document.documentElement.style.setProperty('--panel-top', `${Math.max(0, bar ? bar.getBoundingClientRect().bottom : 0)}px`);
+    };
+    placePanel();
+    window.addEventListener('resize', placePanel);
     settingsTab.setAttribute('aria-expanded', 'true');
   }
 
