@@ -9,7 +9,7 @@ import { loadSpecies, findPokemon, displayName } from '../lib/pokedex.js';
 import { ownedIndex } from '../lib/store.js';
 import { formatEur } from '../lib/value.js';
 import { h, errorMessage } from '../ui.js';
-import { latinName } from '../lib/latinName.js';
+import { latinName, localPokemonName } from '../lib/latinName.js';
 
 const PER_PAGE = 30;
 const LANG_KEY = 'binder:picker-lang';
@@ -233,12 +233,14 @@ export function openCardPicker({ title = 'Añadir cartas', single = false, onAdd
       const mon = q ? findPokemon(q, await species()) : null;
       const [field, order] = sortSel.value.split(':');
       const apiSort = field && field !== 'price' ? { field, order } : undefined;
+      // En japonés, coreano y chino se busca por el nombre local del Pokémon (muchas cartas no traen su número de Pokédex)
+      const local = mon ? await localPokemonName(mon.id, lang) : null;
       const filters = {
-        dexId: mon?.id, setId: setSel.value || undefined, rarity: rarSel.value || undefined,
+        dexId: local ? undefined : mon?.id, setId: setSel.value || undefined, rarity: rarSel.value || undefined,
         category: catSel.value || undefined, type: typeValue() || undefined, illustrator: artist.value.trim() || undefined,
       };
       // Si no es un Pokémon, se busca por nombre de carta; si así no sale nada, por artista.
-      let found = await searchCards({ langs: [lang], name: mon ? undefined : q || undefined, page, perPage: PER_PAGE, filters, sort: apiSort });
+      let found = await searchCards({ langs: [lang], name: local ?? (mon ? undefined : q || undefined), page, perPage: PER_PAGE, filters, sort: apiSort });
       let byArtist = false;
       if (!found.length && q && !mon && !filters.illustrator && p === 1) {
         found = await searchCards({ langs: [lang], page, perPage: PER_PAGE, filters: { ...filters, illustrator: q }, sort: apiSort });

@@ -56,3 +56,14 @@ export function latinName(name) {
   cache.set(name, out || name);
   return out || name;
 }
+
+// Nombre de cada especie en japonés, coreano y chino (por número de Pokédex).
+// En TCGdex muchas cartas asiáticas no tienen número de Pokédex (p. ej. Delphox de Ninja Spinner),
+// así que en esos idiomas se busca por el nombre local, que sí tienen todas.
+const ASIAN_LANGS = ['ja', 'ko', 'zh-tw', 'zh-cn'];
+let LOCAL = null;
+export async function localPokemonName(dexId, lang) {
+  if (!dexId || !ASIAN_LANGS.includes(lang)) return null;
+  LOCAL ??= await import('./pokemonLocal.json').then((m) => m.default).catch(() => ({}));
+  return LOCAL[dexId]?.[lang] ?? null;
+}
