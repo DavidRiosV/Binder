@@ -22,7 +22,7 @@ export function cardFace(info, { quality = 'low', lazy = true } = {}) {
   if (known === null) return fallback(info);
   const queue = known ? [known] : [own, ...alts].filter(Boolean);
   if (!queue.length) return fallback(info);
-  const jpPrint = info.lang !== 'ja';
+  const jpPrint = info.lang === 'zh-tw' || info.lang === 'ko';
   const img = h('img', { alt: info.name ?? '', loading: lazy ? 'lazy' : 'eager', class: 'card-img' });
   const next = () => {
     const src = queue.shift();

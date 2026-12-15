@@ -145,7 +145,12 @@ describe('altImageUrls (imágenes de respaldo para cartas asiáticas)', () => {
   });
   it('nada para otros idiomas o ids raros', () => {
     expect(altImageUrls('zh-cn', 'CSV9C-001')).toEqual([]);
-    expect(altImageUrls('es', 'sv01-001')).toEqual([]);
+    expect(altImageUrls('es', 'mep-059')).toEqual([
+      'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/MEP/MEP_059_R_ES_LG.png',
+      'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/MEP/MEP_59_R_ES_LG.png',
+      'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/MEP/MEP_059_R_EN_LG.png',
+      'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/MEP/MEP_59_R_EN_LG.png',
+    ]);
     expect(altImageUrls('ja', 'raro')).toEqual([]);
   });
 });

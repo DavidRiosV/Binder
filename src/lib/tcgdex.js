@@ -236,13 +236,23 @@ const LIMITLESS = 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc';
  * Japonés: la carta misma. Chino tradicional y coreano: sus sets copian los japoneses (mismo código y número),
  * así que se usa la impresión japonesa, que tiene la misma ilustración.
  */
+const WESTERN = ['en', 'es', 'fr', 'de', 'it', 'pt'];
+const LIMITLESS_INTL = 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci';
+
 export function altImageUrls(lang, cardId) {
-  if (!['ja', 'zh-tw', 'ko'].includes(lang)) return [];
   const m = /^(.+)-(\d+)$/.exec(String(cardId ?? ''));
   if (!m) return [];
-  const set = m[1].replace(/-/g, '');
   const n = Number(m[2]);
-  const padded = String(n).padStart(3, '0');
-  const nums = [...new Set([padded, String(n)])];
-  return nums.map((x) => `${LIMITLESS}/${set}/${set}_${x}_R_JP_LG.png`);
+  const nums = [...new Set([String(n).padStart(3, '0'), String(n)])];
+  if (['ja', 'zh-tw', 'ko'].includes(lang)) {
+    const set = m[1].replace(/-/g, '');
+    return nums.map((x) => `${LIMITLESS}/${set}/${set}_${x}_R_JP_LG.png`);
+  }
+  // Cartas internacionales sin foto en TCGdex (p. ej. promos MEP recientes): Limitless usa el mismo código en mayúsculas
+  if (WESTERN.includes(lang)) {
+    const set = m[1].replace(/-/g, '').toUpperCase();
+    const langs = [...new Set([lang.toUpperCase(), 'EN'])];
+    return langs.flatMap((l) => nums.map((x) => `${LIMITLESS_INTL}/${set}/${set}_${x}_R_${l}_LG.png`));
+  }
+  return [];
 }
